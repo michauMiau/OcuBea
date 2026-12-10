@@ -4,6 +4,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.locks.ReentrantLock
 
 /**
  * In-memory frame hub: holds the latest JPEG frame and fans it out to every
@@ -55,6 +56,8 @@ class FrameHub {
     }
 
     private val viewerCounter = AtomicLong(0)
+    private val lock = ReentrantLock()
+    private val frameAvailable = lock.newCondition()
 
     /** Called by the capture pipeline for every produced frame. */
     fun publish(frame: ByteArray) {
@@ -76,6 +79,7 @@ class FrameHub {
         for (v in viewers) {
             if (v.active) v.pending.set(frame)
         }
+        signalFrameAvailable()
     }
 
     @Volatile private var lastFpsSample = System.nanoTime()
@@ -140,6 +144,12 @@ class FrameHub {
         v.active = false
         v.pending.set(null)
         if (viewers.remove(v)) viewerCount.decrementAndGet()
+        signalFrameAvailable()
+    }
+
+    private fun signalFrameAvailable() {
+        lock.lock()
+        try { frameAvailable.signalAll() } finally { lock.unlock() }
     }
 
     fun viewerCount(): Int = viewerCount.get()
@@ -158,13 +168,14 @@ class FrameHub {
             if (!v.active) return null
             val left = deadline - System.nanoTime()
             if (left <= 0) return getLatest()
-            // Park briefly rather than spin: the producer posts on every frame,
-            // so a short wait costs no measurable latency.
+            lock.lock()
             try {
-                Thread.sleep(if (left > 2_000_000L) 2L else 1L)
-            } catch (_: InterruptedException) {
+                frameAvailable.awaitNanos(left)
+            } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
                 return null
+            } finally {
+                lock.unlock()
             }
         }
     }

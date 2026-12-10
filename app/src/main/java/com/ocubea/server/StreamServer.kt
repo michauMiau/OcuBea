@@ -8,6 +8,7 @@ import com.ocubea.camera.CameraManager
 import com.ocubea.model.CameraConfig
 import com.ocubea.model.OcuBeaConfig
 import com.ocubea.onvif.OnvifDiscovery
+import com.ocubea.onvif.OnvifEvents
 import com.ocubea.onvif.OnvifSoap
 import com.ocubea.perf.Metrics
 import com.ocubea.security.ClipRetention
@@ -136,6 +137,9 @@ class StreamServer(
         // construction -- the buffer does not exist until the first frame is
         // encoded, and a client may DESCRIBE before that.
         { cameraManager.rtspCodecConfig() },
+        { tap -> cameraManager.setRtspSubFrameTap(tap) },
+        { config.rtspSubstreamEnabled && cameraManager.ensureSharedSubEncoder() },
+        { cameraManager.rtspSubCodecConfig() },
     )
 
     /**
@@ -212,6 +216,25 @@ class StreamServer(
 
     // Torch state, toggled through Camera2
     private var torchOn = false
+    @Volatile private var streamingPaused: Boolean = false
+
+    fun applyOptionalTls() {
+        if (!OptionalTls.enabled(context)) return
+        val factory = OptionalTls.serverSocketFactory(context)
+            ?: throw IllegalStateException("TLS enabled but no usable keystore configured")
+        makeSecure(factory, arrayOf("TLSv1.2"))
+    }
+
+    fun setStreamingPaused(paused: Boolean) {
+        streamingPaused = paused
+        if (paused) {
+            rtspServer.stop()
+        } else if (config.rtspEnabled && !rtspServer.isRunning()) {
+            rtspServer.start()
+        }
+    }
+
+    fun isStreamingPaused(): Boolean = streamingPaused
 
     override fun serve(session: IHTTPSession): Response {
         val uri = session.uri ?: "/"
@@ -226,7 +249,7 @@ class StreamServer(
         // Needed because the accept loop now clears the state when the socket dies
         // rather than spinning -- correct, but it leaves the setting claiming a
         // port nobody is on until something notices.
-        if (config.rtspEnabled && !rtspServer.isRunning()) rtspServer.start()
+        if (config.rtspEnabled && !streamingPaused && !rtspServer.isRunning()) rtspServer.start()
         val method = session.method
 
         // Measured on every request, camera or not.
@@ -249,6 +272,13 @@ class StreamServer(
 
             auth.check(session, uri)?.let { return withCors(it, origin) }
 
+            if (streamingPaused && isStreamRequest(uri)) {
+                return withCors(
+                    newFixedLengthResponse(Status.SERVICE_UNAVAILABLE, "text/plain", "streaming paused"),
+                    origin,
+                )
+            }
+
             val response = route(session, uri, method)
             withCors(response, origin)
         } catch (e: Exception) {
@@ -264,6 +294,15 @@ class StreamServer(
         }
     }
 
+    private fun isStreamRequest(uri: String): Boolean {
+        val p = uri.substringBefore('?').trimEnd('/').ifEmpty { "/" }
+        return p == "/video" || p == "/videofeed" || p == "/mjpeg" || p == "/stream" ||
+            p == "/shot.jpg" || p == "/snapshot.jpg" || p == "/image" || p == "/photo" ||
+            p == "/photoaf" || p == "/hls" || p.startsWith("/hls/") ||
+            p == "/audio" || p.startsWith("/audio.") || p == "/inband" || p == "/talk" ||
+            p == "/clips/record" || p == "/startvideo" || p.startsWith("/recordings")
+    }
+
     private fun route(session: IHTTPSession, uri: String, method: Method): Response {
         // Checked before the dispatch table because they are aliases for
         // spellings other IP Webcam clients use, and two of them would be
@@ -272,6 +311,8 @@ class StreamServer(
         // and `/v1/devices` is not a route this app has at all.
         if (uri == "/v1/devices") return ipWebcamDeviceList()
         if (uri == "/cgi-bin/action") return handleIpWebcamAction(session)
+        if (uri == "/pause") { setStreamingPaused(true); return okText("paused") }
+        if (uri == "/resume") { setStreamingPaused(false); return okText("resumed") }
         if (uri == "/toggletorch") return handleToggleTorch()
         if (uri == "/startvideo") return handleIpWebcamRecord(session, true)
         if (uri == "/stopvideo") return handleIpWebcamRecord(session, false)
@@ -335,7 +376,7 @@ class StreamServer(
                 ?: localIpFallback()
             newFixedLengthResponse(
                 Status.OK, "application/wsdl+xml; charset=utf-8",
-                OnvifSoap.deviceServiceWsdl(wsdlHost, listeningPort)
+                OnvifSoap.deviceServiceWsdl(wsdlHost, listeningPort, if (OptionalTls.enabled(context)) "https" else "http")
             )
         }
 
@@ -801,6 +842,12 @@ class StreamServer(
     private fun handleOnvif(session: IHTTPSession): Response {
         val body = readBody(session)
         val action = OnvifSoap.extractAction(body)
+        val host = localIpFallback()
+        val baseUrl = "${if (OptionalTls.enabled(context)) "https" else "http"}://$host:$listeningPort"
+        if (action in OnvifEvents.OPERATIONS) {
+            val xml = OnvifEvents.response(action, baseUrl, motionDetector.motionDetected && config.motionEventEnabled)
+            return newFixedLengthResponse(Status.OK, "application/soap+xml; charset=utf-8", xml)
+        }
         // The camera's own address, never the client's. Building the advertised
         // URI from clientIp() looked right on a LAN with one device and produced a
         // URL pointing at the prober instead of the camera -- measured: the probe
@@ -808,7 +855,6 @@ class StreamServer(
         // http://192.168.1.222:8080/video, which the client then failed to fetch.
         // An NVR renders that as "camera online, preview dead", which is worse
         // than a refused stream because it looks like a working device.
-        val host = localIpFallback()
         val xml = OnvifSoap.deviceServiceResponse(
             action, host, listeningPort, config.deviceName,
             telemetry.versionName(), onvifDiscovery.stableDeviceId(),
@@ -821,6 +867,7 @@ class StreamServer(
             // lamp becomes ActionNotSupported instead of a 200 that lies.
             torchControl = { command -> applyOnvifTorch(command) },
             soapBody = body,
+            scheme = if (OptionalTls.enabled(context)) "https" else "http",
         )
         return newFixedLengthResponse(Status.OK, "application/soap+xml; charset=utf-8", xml)
     }
@@ -1128,6 +1175,47 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
                     config.rtspPort = p
                     ipWebcamOk()
                 }
+            }
+
+            "rtsp_substream" -> {
+                config.rtspSubstreamEnabled = value == "on" || value == "true"
+                ipWebcamOk()
+            }
+            "rtsp_substream_bitrate", "rtsp_substream_bitrate_kbps" -> {
+                val v = value.toIntOrNull()
+                if (v == null || v !in 50..8_000) badRequest("rtsp_substream_bitrate_kbps must be 50..8000")
+                else {
+                    config.rtspSubstreamBitrateKbps = v
+                    ipWebcamOk()
+                }
+            }
+            "rtsp_substream_fps" -> {
+                val v = value.toIntOrNull()
+                if (v == null || v !in 1..30) badRequest("rtsp_substream_fps must be 1..30")
+                else {
+                    config.rtspSubstreamFps = v
+                    ipWebcamOk()
+                }
+            }
+            "overheat_pause_c" -> {
+                val v = value.toIntOrNull()
+                if (v == null || v !in 0..100) badRequest("overheat_pause_c must be 0..100")
+                else {
+                    config.overheatPauseC = v
+                    ipWebcamOk()
+                }
+            }
+            "tls_enabled" -> {
+                config.tlsEnabled = value == "on" || value == "true"
+                okText("restart required to change TLS listener")
+            }
+            "tls_keystore_path" -> {
+                config.tlsKeystorePath = value
+                okText("restart required to change TLS keystore")
+            }
+            "tls_keystore_type" -> {
+                config.tlsKeystoreType = value
+                okText("restart required to change TLS keystore")
             }
 
             "autostart", "noremote" -> okText("ok")

@@ -123,6 +123,38 @@ class OcuBeaConfig(private val prefs: SharedPreferences) {
         get() = prefs.getInt(KEY_RTSP_PORT, DEFAULT_RTSP_PORT)
         set(v) = prefs.edit().putInt(KEY_RTSP_PORT, v.coerceIn(1024, 65535)).apply()
 
+    var rtspSubstreamEnabled: Boolean
+        get() = prefs.getBoolean(KEY_RTSP_SUBSTREAM, false)
+        set(v) = prefs.edit().putBoolean(KEY_RTSP_SUBSTREAM, v).apply()
+
+    var rtspSubstreamBitrateKbps: Int
+        get() = prefs.getInt(KEY_RTSP_SUBSTREAM_BITRATE, DEFAULT_RTSP_SUBSTREAM_BITRATE_KBPS).coerceIn(50, 8_000)
+        set(v) = prefs.edit().putInt(KEY_RTSP_SUBSTREAM_BITRATE, v.coerceIn(50, 8_000)).apply()
+
+    var rtspSubstreamFps: Int
+        get() = prefs.getInt(KEY_RTSP_SUBSTREAM_FPS, DEFAULT_RTSP_SUBSTREAM_FPS).coerceIn(1, 30)
+        set(v) = prefs.edit().putInt(KEY_RTSP_SUBSTREAM_FPS, v.coerceIn(1, 30)).apply()
+
+    var overheatPauseC: Int
+        get() = prefs.getInt(KEY_OVERHEAT_PAUSE_C, DEFAULT_OVERHEAT_PAUSE_C).coerceIn(0, 100)
+        set(v) = prefs.edit().putInt(KEY_OVERHEAT_PAUSE_C, v.coerceIn(0, 100)).apply()
+
+    var tlsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_TLS_ENABLED, false)
+        set(v) = prefs.edit().putBoolean(KEY_TLS_ENABLED, v).apply()
+
+    var tlsKeystorePath: String
+        get() = prefs.getString(KEY_TLS_KEYSTORE_PATH, "").orEmpty()
+        set(v) = prefs.edit().putString(KEY_TLS_KEYSTORE_PATH, v.trim()).apply()
+
+    var tlsKeystorePassword: String
+        get() = prefs.getString(KEY_TLS_KEYSTORE_PASSWORD, "").orEmpty()
+        set(v) = prefs.edit().putString(KEY_TLS_KEYSTORE_PASSWORD, v).apply()
+
+    var tlsKeystoreType: String
+        get() = prefs.getString(KEY_TLS_KEYSTORE_TYPE, "BKS").orEmpty().ifEmpty { "BKS" }
+        set(v) = prefs.edit().putString(KEY_TLS_KEYSTORE_TYPE, v.trim().ifEmpty { "BKS" }).apply()
+
     /**
      * Which audio codec `/audio.<ext>` serves.
      *
@@ -313,6 +345,13 @@ class OcuBeaConfig(private val prefs: SharedPreferences) {
         "device_name" to deviceName,
         "rtsp_enabled" to rtspEnabled,
         "rtsp_port" to rtspPort,
+        "rtsp_substream" to rtspSubstreamEnabled,
+        "rtsp_substream_bitrate_kbps" to rtspSubstreamBitrateKbps,
+        "rtsp_substream_fps" to rtspSubstreamFps,
+        "overheat_pause_c" to overheatPauseC,
+        "tls_enabled" to tlsEnabled,
+        "tls_keystore_path" to tlsKeystorePath,
+        "tls_keystore_type" to tlsKeystoreType,
         "autostart" to autostart,
         "power_saving" to powerSaving,
         // Read back by /config.json so a client can confirm what it wrote.
@@ -344,9 +383,20 @@ class OcuBeaConfig(private val prefs: SharedPreferences) {
         const val KEY_AUDIO = "audio_enabled"
         const val KEY_RTSP_ENABLED = "rtsp_enabled"
         const val KEY_RTSP_PORT = "rtsp_port"
+        const val KEY_RTSP_SUBSTREAM = "rtsp_substream"
+        const val KEY_RTSP_SUBSTREAM_BITRATE = "rtsp_substream_bitrate_kbps"
+        const val KEY_RTSP_SUBSTREAM_FPS = "rtsp_substream_fps"
+        const val KEY_OVERHEAT_PAUSE_C = "overheat_pause_c"
+        const val KEY_TLS_ENABLED = "tls_enabled"
+        const val KEY_TLS_KEYSTORE_PATH = "tls_keystore_path"
+        const val KEY_TLS_KEYSTORE_PASSWORD = "tls_keystore_password"
+        const val KEY_TLS_KEYSTORE_TYPE = "tls_keystore_type"
 
         /** 554 is the registered RTSP port and is unreachable from an app on Android. */
         const val DEFAULT_RTSP_PORT = 8554
+        const val DEFAULT_RTSP_SUBSTREAM_BITRATE_KBPS = 500
+        const val DEFAULT_RTSP_SUBSTREAM_FPS = 5
+        const val DEFAULT_OVERHEAT_PAUSE_C = 45
         const val KEY_AUDIO_CODEC = "audio_codec"
         const val KEY_SECURITY = "security_enabled"
         const val KEY_MOTION_SENS = "motion_sensitivity"

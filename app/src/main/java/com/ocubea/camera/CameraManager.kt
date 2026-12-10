@@ -26,6 +26,7 @@ import com.ocubea.server.ImageControlAction
 import com.ocubea.server.ImageControlCaps
 import com.ocubea.server.ImageControlPlan
 import com.ocubea.stream.FrameHub
+import com.ocubea.stream.RtspSubEncoder
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
@@ -387,6 +388,41 @@ class CameraManager(
         return startHls()
     }
 
+    @Volatile private var rtspSubEncoder: RtspSubEncoder? = null
+    @Volatile private var rtspSubFrameTap: ((com.ocubea.stream.H264Encoder.Sample) -> Unit)? = null
+
+    fun setRtspSubFrameTap(tap: ((com.ocubea.stream.H264Encoder.Sample) -> Unit)?) {
+        rtspSubFrameTap = tap
+        rtspSubEncoder?.frameTap = tap
+    }
+
+    fun rtspSubCodecConfig(): ByteArray? = rtspSubEncoder?.codecConfig
+
+    fun ensureSharedSubEncoder(): Boolean {
+        val existing = rtspSubEncoder
+        if (existing?.isRunning == true) return true
+        synchronized(this) {
+            if (rtspSubEncoder?.isRunning == true) return true
+            val width = currentTargetWidth.coerceAtLeast(2)
+            val height = currentTargetHeight.coerceAtLeast(2)
+            val encoder = RtspSubEncoder(
+                width,
+                height,
+                config.rtspSubstreamFps,
+                config.rtspSubstreamBitrateKbps * 1000,
+            )
+            if (!encoder.start()) return false
+            encoder.frameTap = rtspSubFrameTap
+            rtspSubEncoder = encoder
+            return true
+        }
+    }
+
+    fun stopSharedSubEncoder() {
+        rtspSubEncoder?.stop()
+        rtspSubEncoder = null
+    }
+
     /** True when there is an encoder producing access units to tap. */
     val rtspVideoAvailable: Boolean
         get() = rtspFrameTap != null && hlsSession?.isEncoding == true
@@ -729,6 +765,7 @@ class CameraManager(
         cameraRef = null
         try { cameraProvider?.unbindAll() } catch (_: Exception) {}
         runCatching { hlsSession?.stop() }
+        stopSharedSubEncoder()
         hlsSession = null
         frameHub.reset()
         // The measurement window is dead with the camera; leaving it would let
@@ -1106,6 +1143,9 @@ class CameraManager(
                 runCatching { hls!!.encodeFrame(imageProxy, now / 1000) }
                     .onFailure { hlsLastError = it.message ?: "h264 feed failed" }
             }
+            if (rtspSubEncoder?.isRunning == true) {
+                runCatching { rtspSubEncoder?.encodeFrame(imageProxy, now / 1000) }
+            }
 
             // Clip path: a second hardware encoder reading the same YUV. Fed
             // before the JPEG work for the same reason as HLS — never let a
@@ -1133,7 +1173,7 @@ class CameraManager(
                connected the phone still ran toBitmap() and a full JPEG compress
                on every frame -- 3 pending encodes and a growing
                dropped_saturated at viewers=0, motion off, HLS off. */
-            val jpegNeeded = mjpegWanted() || motionNeedsJpeg() || hlsFed || clipFed
+            val jpegNeeded = mjpegWanted() || motionNeedsJpeg() || clipFed
             // Rotation, applied once, here.
             //
             // targetRotation on the Builder is only a HINT about how the buffer

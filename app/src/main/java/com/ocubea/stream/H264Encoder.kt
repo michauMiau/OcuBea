@@ -672,17 +672,12 @@ class H264Encoder(
                 buf.position(idx)
                 buf.get(row, 0, w)
             } else {
-                // No bulk stride API exists on ByteBuffer -- there is
-                // get(byte[],int,int) and get(int,byte[],int,int), neither of
-                // which de-interleaves. So the semi-planar chroma planes still
-                // need a per-byte loop, and they are exactly half the bytes.
-                //
-                // What can be avoided is the bounds check per access, which is
-                // the expensive half on a direct camera buffer: the row is
-                // checked once above, so index directly.
-                for (x in 0 until w) {
-                    row[x] = buf.get(idx)
-                    idx += pixelStride
+                val strideBytes = (w - 1) * pixelStride + 1
+                val source = ByteArray(strideBytes)
+                buf.position(idx)
+                buf.get(source, 0, strideBytes)
+                for (x in w - 1 downTo 0) {
+                    row[x] = source[x * pixelStride]
                 }
             }
             dst.put(row, 0, w)
