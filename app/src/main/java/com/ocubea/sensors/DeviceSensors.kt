@@ -16,6 +16,8 @@ import java.io.File
  */
 class DeviceSensors(private val context: Context) {
 
+    fun batteryTemperatureC(): Float? = battery().temperatureC
+
     fun snapshotJson(port: Int, cameraActive: Boolean): String {
         val b = battery()
         val s = storage()
