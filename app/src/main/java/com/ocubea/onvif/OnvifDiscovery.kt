@@ -27,7 +27,8 @@ class OnvifDiscovery(private val context: Context) {
         val PROBE_MATCHES_ACTION = "\"http://schemas.xmlsoap.org/ws/2005/04/discovery/ProbeMatches\""
     }
 
-    var deviceName: String = "OcuBea"
+    var deviceName = "OcuBea"
+    var scheme = "http"
     var httpPort: Int = 8080
     private var localIp: String = "0.0.0.0"
 
@@ -100,7 +101,7 @@ class OnvifDiscovery(private val context: Context) {
 <a:EndpointReference><a:Address>$deviceId</a:Address></a:EndpointReference>
 <d:Types>dn:NetworkVideoTransmitter</d:Types>
 <d:Scopes>onvif://www.onvif.org/type/video_encoder onvif://www.onvif.org/name/$deviceName onvif://www.onvif.org/hardware/OcuBea</d:Scopes>
-<d:XAddrs>http://$localIp:$httpPort/onvif/device_service</d:XAddrs>
+<d:XAddrs>$scheme://$localIp:$httpPort/onvif/device_service</d:XAddrs>
 <d:MetadataVersion>1</d:MetadataVersion>
 </d:ProbeMatch>
 </d:ProbeMatches>
