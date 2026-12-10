@@ -1,9 +1,13 @@
 :root {
-  --bg: #0d1117;
+  --bg: #0a0c10;
+  --surface-0: #0a0c10;
+  --surface-1: #161b22;
+  --surface-2: #1e242c;
+  --surface-3: #262c35;
   --panel: #161b22;
   --line: #30363d;
   --txt: #e6edf3;
-  --dim: #96a2ab;
+  --dim: #a8b3bd;
   --acc: #4caf50;
   --warn: #ff5252;
   --line-soft: #21262d;
@@ -57,7 +61,7 @@ header {
   flex-wrap: nowrap;
 }
 h1 {
-  font-family: ui-monospace, monospace;
+  font-family: inherit;
   font-size: 15px;
   letter-spacing: 0.06em;
   color: var(--acc);
@@ -234,11 +238,26 @@ main {
   flex: 1;
   min-width: 0;
 }
+.stream {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: var(--black);
+  overflow: hidden;
+}
 .stream img {
   width: 100%;
   display: block;
   aspect-ratio: 16/9;
   object-fit: contain;
+  min-height: 1px;
+}
+.stream video {
+  width: 100%;
+  display: block;
+  aspect-ratio: 16/9;
+  object-fit: contain;
+  min-height: 1px;
 }
 /* The HLS <video> had NO rule here while the <img> above did, so switching
    between MJPEG and HLS changed the height of the picture box: the img is
@@ -255,10 +274,13 @@ main {
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   color: var(--dim);
   font-size: 14px;
+  gap: 8px;
+  background: linear-gradient(180deg, var(--surface-0) 0%, var(--surface-1) 100%);
 }
 /* Shown when HLS was switched off automatically, so the picture that appeared
      is explained rather than looking like the user's own mode change. */
@@ -307,7 +329,7 @@ main {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: ui-monospace, monospace;
+  font-family: inherit;
   font-size: 12px;
 }
 /* Button rows: nothing may clip mid-word. The stream-control rows, tile rows
@@ -326,7 +348,7 @@ main {
    tooltip already carries the full metric name for the hover case. */
 .row .val {
   color: var(--dim);
-  font-family: ui-monospace, monospace;
+  font-family: inherit;
   font-size: 13px;
 }
 .text {
@@ -349,6 +371,8 @@ main {
   padding: 4px 10px;
   font-size: 11px;
   letter-spacing: 0.06em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 /* min-width:0: this is a grid item, and a grid/flex child refuses to shrink
      below its content width without it -- a section holding a long value
@@ -374,10 +398,10 @@ details.prof {
   padding: 8px 12px;
 }
 details.prof summary {
-  font-family: ui-monospace, monospace;
+  font-family: inherit;
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--txt);
   cursor: pointer;
   list-style: none;
@@ -419,7 +443,7 @@ details.prof[open] summary::before {
 .bar-name {
   width: 76px;
   flex: none;
-  font-family: ui-monospace, monospace;
+  font-family: inherit;
   font-size: 11px;
   color: var(--dim);
   text-align: right;
@@ -456,12 +480,14 @@ section.files:has(.preview-open) {
   max-height: none;
 }
 h2 {
-  font-family: ui-monospace, monospace;
-  font-size: 13px;
+  font-family: inherit;
+  font-size: 15px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   color: var(--txt);
   margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
 }
 /* A hairline under the heading separates it from the rows without adding
      another box: the section already has a border, and a second one reads as
@@ -507,7 +533,7 @@ h2 {
 .row.file .size {
   font-size: 12px;
   color: var(--dim);
-  font-family: ui-monospace, monospace;
+  font-family: inherit;
   text-align: right;
   min-width: 64px;
 }
@@ -553,13 +579,18 @@ button.primary {
   background: var(--ok);
   border-color: var(--ok-hi);
   color: var(--on-ok);
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(45, 106, 53, 0.5);
+  font-size: 14px;
+  min-height: 40px;
+  letter-spacing: 0.02em;
 }
 button.primary:hover {
   background: var(--ok-hi);
 }
 button.danger {
   background: transparent;
-  border-color: var(--err-line);
+  border-color: var(--line-soft);
   color: var(--err-hot);
 }
 button.danger:hover {
@@ -645,7 +676,7 @@ dt {
 }
 dd {
   text-align: right;
-  font-family: ui-monospace, monospace;
+  font-family: inherit;
   font-size: 13px;
   min-width: 0;
   overflow: hidden;
@@ -1039,7 +1070,7 @@ th {
 }
 td.num {
   text-align: right;
-  font-family: ui-monospace, monospace;
+  font-family: inherit;
 }
 /* Overflow, in two places. minmax(0,…) keeps a long value from widening the
      track past the card (a bare 1fr floor is min-content, i.e. the whole
@@ -1059,14 +1090,14 @@ td.num {
   overflow-wrap: anywhere;
 }
 .kv dd {
-  font-family: ui-monospace, monospace;
+  font-family: inherit;
   text-align: right;
   min-width: 0;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
 code {
-  font-family: ui-monospace, monospace;
+  font-family: inherit;
   font-size: 11px;
   background: var(--bg);
   padding: 1px 5px;
@@ -1120,7 +1151,7 @@ code {
 }
 .tile .name {
   color: var(--txt);
-  font-family: ui-monospace, monospace;
+  font-family: inherit;
   font-size: 10px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1198,7 +1229,7 @@ code {
 .modalBox h3 {
   font-size: 13px;
   margin: 0 0 10px;
-  font-family: ui-monospace, monospace;
+  font-family: inherit;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1551,4 +1582,668 @@ footer {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Mobile layout fixes */
+@media (max-width: 900px) {
+  .side {
+    display: none;
+  }
+  .shell {
+    grid-template-columns: 1fr;
+  }
+  .ctl-toggle {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 900px) {
+  .shell {
+    overflow: hidden;
+  }
+  .side {
+    position: absolute;
+    left: -9999px;
+  }
+}
+
+/* Fix navigation links - no blue underline */
+.side-nav a {
+  color: var(--dim);
+  text-decoration: none;
+}
+.side-nav a:hover {
+  color: var(--txt);
+  text-decoration: none;
+}
+.side-nav a:visited {
+  color: var(--dim);
+}
+.side-nav a:active {
+  color: var(--acc);
+}
+
+/* Mobile header fixes */
+@media (max-width: 900px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .topbar h1 {
+    font-size: 14px;
+  }
+  .ctl-toggle {
+    white-space: nowrap;
+  }
+  .lang {
+    white-space: nowrap;
+  }
+  .pill {
+    white-space: nowrap;
+  }
+}
+
+.ctl-toggle,
+.lang {
+  white-space: nowrap;
+}
+
+.side-nav a:hover,
+.side-nav button:hover {
+  background: var(--line-soft);
+  color: var(--txt);
+}
+
+/* Clear active vs disabled */
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: var(--surface-0);
+  border-color: var(--line-soft);
+  color: var(--dim);
+}
+button:not(:disabled):hover {
+  background: var(--line);
+}
+
+/* Mobile header discipline */
+@media (max-width: 900px) {
+  .topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .topbar header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .pill {
+    font-size: 10px;
+  }
+  .ctl-toggle,
+  .lang {
+    align-self: flex-start;
+  }
+}
+
+/* Control alignment */
+input[type='range'],
+select,
+input[type='text'],
+input[type='number'] {
+  vertical-align: middle;
+}
+label {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* Polish default states */
+input[type='range'] {
+  accent-color: var(--dim);
+}
+input[type='range']:hover {
+  accent-color: var(--txt);
+}
+input[type='radio'],
+input[type='checkbox'] {
+  accent-color: var(--dim);
+}
+input[type='radio']:checked,
+input[type='checkbox']:checked {
+  accent-color: var(--acc);
+}
+
+/* Larger mobile touch targets */
+@media (max-width: 900px) {
+  button {
+    min-height: 40px;
+  }
+  .audio-row .tgl,
+  .streamctl .ico {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Control grid */
+.row {
+  display: grid;
+  grid-template-columns: 180px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  background: var(--surface-0);
+  border-radius: 8px;
+}
+@media (max-width: 900px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Stage when running */
+.stage.running {
+  border: 1px solid var(--acc);
+  box-shadow: 0 6px 24px rgba(45, 106, 53, 0.3);
+}
+
+/* Offline state - camera placeholder */
+.stream.offline-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+}
+
+/* ==========================================================================
+   Foundation — authoritative layout rules. Earlier rules in this file are
+   superseded on purpose; CSS resolves conflicts by last declaration.
+   ========================================================================== */
+:root {
+  --bg: #0a0c10;
+  --surface-0: #0a0c10;
+  --surface-1: #161b22;
+  --surface-2: #1e242c;
+  --surface-3: #262c35;
+  --panel: #161b22;
+  --line: #30363d;
+  --line-soft: #21262d;
+  --txt: #e6edf3;
+  --dim: #a8b3bd;
+  --acc: #4caf50;
+  --acc-hot: #4caf50;
+  --ok: #238636;
+  --ok-hi: #2ea043;
+  --on-ok: #ffffff;
+  --warn: #ff5252;
+  --black: #000000;
+}
+
+body {
+  background: var(--bg);
+  color: var(--txt);
+  font:
+    14px/1.5 Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  padding-bottom: 24px;
+}
+
+/* App shell — sidebar + work column. This was missing after the CSS was
+   reverted, which collapsed the sidebar and pushed its labels off-screen. */
+.shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.side {
+  background: var(--surface-0);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 16px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.side-head h1 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--acc);
+  letter-spacing: 0.02em;
+}
+
+.side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.side-nav a,
+.side-nav button {
+  display: block;
+  width: 100%;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dim);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.side-nav a:hover,
+.side-nav button:hover {
+  background: var(--surface-1);
+  color: var(--txt);
+}
+
+.side-nav a.active,
+.side-nav button.active,
+.side-nav-btn[aria-expanded='true'] {
+  background: var(--surface-2);
+  color: var(--txt);
+  font-weight: 600;
+}
+
+.side-status {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+}
+
+.side-status dt,
+.side-status dd {
+  font-size: 12px;
+  margin: 0;
+}
+
+.side-status dt {
+  color: var(--dim);
+}
+
+.side-status dd {
+  color: var(--txt);
+  text-align: right;
+  font-weight: 600;
+}
+
+.work {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 20px 20px;
+}
+
+main {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+/* Single sticky top bar — no backdrop-filter, opaque surface. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--surface-0);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  flex-wrap: nowrap;
+}
+
+.topbar h1 {
+  display: none;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 14px;
+  background: var(--surface-1);
+  border: 1px solid var(--line-soft);
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.pill.on {
+  color: var(--acc);
+  border-color: var(--acc);
+}
+
+.pill.off {
+  color: var(--dim);
+  border-color: var(--line-soft);
+}
+
+h2 {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--txt);
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+section {
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+
+button {
+  background: var(--surface-2);
+  color: var(--txt);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--ok);
+  border-color: var(--ok-hi);
+  color: var(--on-ok);
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.stage {
+  position: relative;
+  background: var(--black);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+}
+
+.stream {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: var(--black);
+  overflow: hidden;
+}
+
+.stream img,
+.stream video {
+  width: 100%;
+  display: block;
+  aspect-ratio: 16/9;
+  object-fit: contain;
+}
+
+.stream .off {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--dim);
+  font-size: 13px;
+  background: var(--surface-0);
+}
+
+.controls-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface-0);
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+  .side {
+    display: none;
+  }
+  .topbar header {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 0;
+  }
+  .ctl-toggle {
+    display: inline-flex;
+  }
+  .controls-panel {
+    grid-template-columns: 1fr;
+  }
+  .row {
+    gap: 6px;
+  }
+  button {
+    min-height: 40px;
+  }
+}
+
+/* Deliberate offline state: a designed panel, not a bare glyph. */
+.stream .off .off-mark {
+  font-size: 44px;
+  line-height: 1;
+  opacity: 0.4;
+}
+.stream .off .off-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--txt);
+}
+.stream .off .off-detail {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+/* Disabled actions stay legible — a dim action is still an action the user
+   needs to read, not a hidden control. */
+button:disabled {
+  opacity: 0.7;
+  color: var(--dim);
+  border-color: var(--line-soft);
+}
+
+/* FINAL overrides — must be last. Earlier rules (button.big:disabled with
+   opacity 0.45, controls-panel 2-column grid, flex .row) are more specific
+   than the foundation and would otherwise win. */
+.controls-panel {
+  grid-template-columns: 1fr;
+}
+.controls-panel .row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.controls-panel .row > button {
+  width: 100%;
+  margin: 0;
+  flex: none;
+}
+button.big:disabled,
+button.ctl:disabled {
+  opacity: 0.7;
+  color: var(--dim);
+}
+@media (max-width: 900px) {
+  .controls-panel .row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Offline mark is a line icon matching the tile icons, not an emoji. */
+.stream .off .off-mark {
+  width: 48px;
+  height: 48px;
+  opacity: 0.5;
+  font-size: 0;
+}
+
+/* When there is no camera to show, a full 16:9 black rectangle is a large
+   empty area that pushes settings below the fold. Use a shorter deliberate
+   empty state instead; the live aspect ratio is unchanged when running. */
+.stage.offline .stream {
+  aspect-ratio: auto;
+  height: 260px;
+}
+@media (max-width: 900px) {
+  .stage.offline .stream {
+    height: 200px;
+  }
+}
+
+/* FINAL cohesion: controls panel uses the same filled card treatment as
+   Optics so the two read as one console, not an outlined box beside a card. */
+.controls-panel {
+  background: var(--surface-1);
+  border-color: var(--line-soft);
+  gap: 8px;
+  padding: 12px;
+}
+.controls-panel .row {
+  gap: 6px;
+  margin-bottom: 0;
+}
+
+/* FINAL: hide the duplicate Controls toggle on desktop (sidebar owns nav),
+   and lay the four optics tiles out as a balanced 2x2 group. */
+.ctl-toggle {
+  display: none;
+}
+section.split .col-tiles {
+  grid-template-columns: repeat(2, minmax(84px, max-content));
+}
+@media (max-width: 900px) {
+  .ctl-toggle {
+    display: inline-flex;
+  }
+  section.split .col-tiles {
+    grid-template-columns: repeat(2, minmax(84px, 1fr));
+  }
+}
+
+/* Overlay icons are line SVGs, matching the tile icons — no Unicode glyphs
+   that render as missing-character boxes in embedded engines. */
+.streamctl .ico svg,
+.audio-row .tgl svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* FINAL restraint: nested black rows inside grey cards create a boxed-in
+   look. Let rows sit directly on the card surface; only real inputs keep
+   their own inset surface. */
+.controls-panel .row {
+  background: transparent;
+  padding: 0;
+  border: 0;
+  min-height: 36px;
+}
+
+/* Global restraint: every .row (optics, security, audio, retention) sits
+   directly on its card. Earlier rule gave rows a near-black inset surface,
+   which made them read as tiles inside cards rather than clean rows. */
+.row {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+/* Mobile header: status and language on one quiet line, no crowding. */
+@media (max-width: 900px) {
+  .topbar header {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .topbar .pill {
+    margin-right: auto;
+    min-height: 32px;
+  }
+  .topbar .pill.off {
+    background: var(--surface-0);
+  }
+}
+
+/* A closed <select> with a fixed height and zero vertical padding paints its
+   option text flush against the top edge. Chromium ignores line-height on a
+   select's internal text box, so vertical padding is the only reliable way to
+   centre it -- measured 9px against a 36px control fixes the alignment. */
+select.ctl,
+.row select.ctl {
+  height: 36px;
+  padding-top: 9px;
+  padding-bottom: 0;
+  line-height: normal;
+}
+
+/* The live view is the default page; mark its nav item so the sidebar gives
+   orientation instead of showing seven identical grey labels. */
+.side-nav a.active {
+  color: var(--txt);
+  font-weight: 600;
+  background: var(--surface-1);
 }

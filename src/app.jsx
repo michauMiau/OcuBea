@@ -414,7 +414,12 @@ function LiveAudio({ codec, enabled, running }) {
       disabled=${!have}
       onClick=${() => setOn(!on)}
     >
-      <span aria-hidden="true">${playing ? '\u{1F50A}' : '\u{1F507}'}</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true" class=${playing ? 'spk-on' : 'spk-off'}>
+        <path d="M4 9v6h4l5 4V5L8 9H4z" />
+        <path
+          d=${playing ? 'M17 8a5 5 0 010 8M19.5 5.5a8.5 8.5 0 010 13' : 'M17 9l5 6M22 9l-5 6'}
+        />
+      </svg>
     </button>
     <span class="dim" id="audioState">
       ${err ? err : have ? (playing ? t('audioOn') : t('audioMuted')) : t('audioOff')}
@@ -486,7 +491,10 @@ function StreamControls({ boxRef, codec, enabled, running }) {
 
   return html` <div class="streamctl">
     <button id="bFull" class="ico" onClick=${fs} title=${t('fullscreen')}>
-      <span aria-hidden="true">⛶</span><span class="sr">${t('fullscreen')}</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+      </svg>
+      <span class="sr">${t('fullscreen')}</span>
     </button>
     <button
       id="bExtV"
@@ -495,7 +503,8 @@ function StreamControls({ boxRef, codec, enabled, running }) {
       onClick=${() => ext('/video', 'video')}
       title=${t('openVideo')}
     >
-      <span aria-hidden="true">▶</span><span class="sr">${t('openVideo')}</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM10 9l6 3-6 3z" /></svg>
+      <span class="sr">${t('openVideo')}</span>
     </button>
     <button
       id="bExtA"
@@ -504,7 +513,10 @@ function StreamControls({ boxRef, codec, enabled, running }) {
       onClick=${() => ext('/audio.' + codec, 'audio')}
       title=${t('openAudio')}
     >
-      <span aria-hidden="true">♪</span><span class="sr">${t('openAudio')}</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 18V5l12-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM21 16a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+      <span class="sr">${t('openAudio')}</span>
     </button>
     ${
       /* The message sat in a flex row of icon buttons with `gap`, so it had
@@ -704,7 +716,24 @@ function Stream({ mode, running, lowLatency, audioCodec, audioEnabled }) {
         enabled=${audioEnabled}
         running=${running}
       />
-      ${!running && html`<div class="off">${t('streamOffline')}</div>`}
+      ${!running &&
+      html`<div class="off">
+        <svg
+          class="off-mark"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 8.5h3l1.5-2h9L18 8.5h3v10H3z" />
+          <circle cx="12" cy="13.5" r="3.5" />
+        </svg>
+        <div class="off-title">${t('streamOffline')}</div>
+        <div class="off-detail">${t('stopped')}</div>
+      </div>`}
       ${fellBack && html`<div class="badge">HLS unsupported here, MJPEG</div>`}
       ${hlsError === 'hls_warming' && html`<div class="off">${t('hlsWarming')}</div>`}
       ${hlsError &&
@@ -762,6 +791,7 @@ function App() {
   const [clipPreview, setClipPreview] = useState(null);
   const [prof, setProf] = useState({ fps: 0, heap: 0 });
   const [metrics, setMetrics] = useState(null);
+  const [showControls, setShowControls] = useState(false);
   usePerformanceProfiler(setProf);
   // Pipeline span timings for the profiler graph, slowest first.
   const spans =
@@ -875,7 +905,6 @@ function App() {
   const running = !!(status && status.camera_active);
 
   const s = status || {};
-  const hls = s.hls || {};
   const sensorsDev = sensors && sensors.device ? sensors.device : {};
   // status.json is flat: torch, zoom and front_camera are top-level keys, not
   // members of a "device" object that does not exist. Reading them off a missing
@@ -892,281 +921,275 @@ function App() {
   const motion = s.motion || {};
 
   return html`
-    <div class="topbar">
-      <header>
-        <h1>OcuBea</h1>
-        <span class=${'pill ' + (running ? 'on' : 'off')}>
-          ${running
-            ? '● ' + t('live') + ' · ' + (s.fps || 0) + ' ' + t('fps')
-            : '○ ' + t('stopped')}
-        </span>
-        ${!online && html`<span class="pill off">${t('phoneOffline')}</span>`}
-        <button
-          class="lang"
-          title=${t('language')}
-          onClick=${() => {
-            // lang, not T: T is the resolved translation table, so comparing it
-            // to 'pl' was always false and the button always offered EN.
-            localStorage.setItem('ocubea_lang', lang === 'pl' ? 'en' : 'pl');
-            location.reload();
-          }}
-        >
-          ${lang.toUpperCase()}
-        </button>
-      </header>
-    </div>
+    <div class="shell">
+      <aside class="side" aria-label="Camera navigation">
+        <div class="side-head">
+          <h1>OcuBea</h1>
+          <span class="dot" aria-hidden="true"></span>
+        </div>
+        <nav class="side-nav" aria-label="Sections">
+          <a href="#live" class="active" aria-current="page">${t('live')}</a>
+          <button
+            class="side-nav-btn"
+            aria-expanded=${showControls}
+            onClick=${() => setShowControls((v) => !v)}
+          >
+            ${t('controls')}
+          </button>
+          <a href="#recordings">${t('recordings')}</a>
+          <a href="#clips">${t('clips')}</a>
+          <a href="#device">${t('device')}</a>
+          <a href="#api">${t('api')}</a>
+          <a href="#prof">${t('performance')}</a>
+        </nav>
+        <dl class="side-status">
+          <dt>${t('fps')}</dt>
+          <dd>${s.fps || 0}</dd>
+          <dt>${t('resolution')}</dt>
+          <dd>${s.resolution || t('off')}</dd>
+          <dt>${t('uptime')}</dt>
+          <dd>${uptime(s.uptime_s || 0)}</dd>
+        </dl>
+      </aside>
+      <div class="work">
+        <div class="topbar">
+          <header>
+            <span class=${'pill ' + (running && online ? 'on' : 'off')}>
+              ${!online
+                ? t('phoneOffline')
+                : running
+                  ? '● ' + t('live') + ' · ' + (s.fps || 0) + ' ' + t('fps')
+                  : '○ ' + t('stopped')}
+            </span>
+            <button
+              class="ctl-toggle"
+              aria-expanded=${showControls}
+              onClick=${() => setShowControls((v) => !v)}
+            >
+              ${t('controls')}
+            </button>
+            <button
+              class="lang"
+              title=${t('language')}
+              onClick=${() => {
+                // lang, not T: T is the resolved translation table, so comparing it
+                // to 'pl' was always false and the button always offered EN.
+                localStorage.setItem('ocubea_lang', lang === 'pl' ? 'en' : 'pl');
+                location.reload();
+              }}
+            >
+              ${lang.toUpperCase()}
+            </button>
+          </header>
+        </div>
 
-    <main>
-      ${
-        /* Picture and audio in one box: the speaker control belongs next to the
+        <main>
+          ${
+            /* Picture and audio in one box: the speaker control belongs next to the
           stream it controls, not three sections further down under the
           security panel.*/ null
-      }
-      <div class="stage">
-        <${Stream}
-          mode=${mode}
-          running=${running}
-          lowLatency=${lowLatency}
-          audioCodec=${audio.codec}
-          audioEnabled=${!!audio.enabled}
-        />
-        <${LiveAudio} codec=${audio.codec} enabled=${!!audio.enabled} running=${running} />
-      </div>
-      <div class="statusbar">
-        <dl class="chips">
-          <span class="chip">
-            <dt>FPS</dt>
-            <dd>${s.fps || 0}</dd>
-          </span>
-          <span class="chip">
-            <dt>${t('encoder')}</dt>
-            <dd>${hls.codec || s.encoder || t('off')}</dd>
-          </span>
-          <span class="chip">
-            <dt>${t('viewers')}</dt>
-            <dd>${s.viewers || 0}</dd>
-          </span>
-          <span class="chip">
-            <dt>${t('resolution')}</dt>
-            <dd>${s.resolution || t('off')}</dd>
-          </span>
-          <span class="chip">
-            <dt>${t('uptime')}</dt>
-            <dd>${uptime(s.uptime_s || 0)}</dd>
-          </span>
-          <span class="chip">
-            <dt>${t('bitrate')}</dt>
-            <dd>${s.video_bitrate_kbps ? s.video_bitrate_kbps + ' kbps' : t('off')}</dd>
-          </span>
-          ${
-            /* Two chips came out.
-
-               frames: a cumulative total. It only moves while frames are
-               actually delivered, it reads the same on every screen, and nothing
-               in the UI acts on it. It was also the chip the user singled out as
-               pointless.
-
-               effect: already visible. The effect dropdown in the optics panel
-               renders `selected` from the same state field, so the status bar
-               repeated a value the user could read one screen down -- which is
-               what made the bar look like two sections.
-
-               bitrate stays. It is the only figure in the bar that reports a
-               target being met or missed, and it has no other home. */ null
           }
-        </dl>
-      </div>
-
-      ${flash && html`<div class="flash">${flash}</div>`}
-
-      <section>
-        <div class="row">
-          <button
-            id="bStream"
-            class="big danger primary-weight"
-            disabled=${!running}
-            onClick=${() => act(setSetting, 'force_stop', '1')}
-          >
-            ${t('stop')}
-          </button>
-          <button
-            id="bStart"
-            class="big primary primary-weight"
-            onClick=${() => act(setSetting, 'force_start', '1')}
-          >
-            ${t('start')}
-          </button>
-          <button
-            class="big secondary"
-            id="bMode"
-            onClick=${() => setModeBoth(mode === 'mjpeg' ? 'hls' : 'mjpeg')}
-          >
-            ${t('mode')}: ${mode === 'mjpeg' ? 'MJPEG' : 'HLS'}
-          </button>
-          <button
-            id="bLL"
-            class=${'big secondary' + (lowLatency ? ' on' : '')}
-            onClick=${() => {
-              const v = !lowLatency;
-              setLowLatency(v);
-              localStorage.setItem('ocubea_ll', v ? '1' : '0');
-              // The client flag is half the job. The player cannot start a
-              // segment before the muxer closes it, so the profile on the phone
-              // is what sets the floor: LOW_LATENCY cuts segments to 120ms and
-              // sync to 1, DEFAULT is 250ms/3. Measured on the phone, DEFAULT
-              // put 4.14s of media on the playlist -- with `lowLatencyMode`
-              // alone the button changed nothing an end viewer could see.
-              act(setHlsProfile, v ? 'low' : 'default', poll);
-            }}
-          >
-            ${t('lowLatency')}: ${lowLatency ? t('on') : t('off')}
-          </button>
-          <${HlsQuality} />
-          <button
-            id="bShot"
-            class="big secondary"
-            onClick=${() => {
-              const a = document.createElement('a');
-              a.href = '/shot.jpg?t=' + Date.now();
-              a.download = 'ocubea-' + Date.now() + '.jpg';
-              a.click();
-            }}
-          >
-            ${t('snapshot')}
-          </button>
-        </div>
-      </section>
-
-      <section class="split">
-        <h2 class="span2">${t('optics')}</h2>
-        <div class="col-ctl">
-          <${Row} label=${t('zoom')}>
-            <${Slider}
-              value=${Math.round((zoomLevel - 1) * 100)}
-              max=${Math.round((zoomMax - 1) * 100)}
-              step=${1}
-              id="zoom"
-              label=${t('zoom')}
-              onInput=${(v) => {
-                // The phone reads any value <= 1 as a *step* rather than a level
-                // (setZoom(1f + zoom)), so 1.00 itself lands on 2.0x. A hair above
-                // 1 is the smallest absolute level it will honour, which is what
-                // the bottom of the slider means to a user.
-                const level = 1 + (zoomMax - 1) * (v / (Math.round((zoomMax - 1) * 100) || 1));
-                act(ptz, { zoom: Math.max(1.01, level).toFixed(2) });
-              }}
+          <div class=${'stage' + (running ? '' : ' offline')} id="live">
+            <${Stream}
+              mode=${mode}
+              running=${running}
+              lowLatency=${lowLatency}
+              audioCodec=${audio.codec}
+              audioEnabled=${!!audio.enabled}
             />
-            <input
-              id="zoom-value"
-              class="val num"
-              type="number"
-              inputmode="decimal"
-              min="1.0"
-              max=${zoomMax.toFixed(1)}
-              step="0.1"
-              value=${zoomLevel.toFixed(1)}
-              aria-label=${t('zoom')}
-              onChange=${(e) => {
-                // A typed value has to go through the same mapping as the drag,
-                // or the field would report one number while the camera held
-                // another. The same 1.01 floor applies: 1.00 is a step, not a
-                // level, to the phone.
-                const typed = +e.target.value;
-                if (!Number.isFinite(typed) || typed <= 1) return;
-                const level = 1 + (zoomMax - 1) * ((typed - 1) / (zoomMax - 1 || 1));
-                act(ptz, { zoom: Math.max(1.01, level).toFixed(2) });
-              }}
-            />
-          <//>
-          <${JpegQuality}
-            value=${s.jpeg_quality != null ? s.jpeg_quality : 82}
-            onInput=${(v) => act(setSetting, 'jpeg_quality', v, poll)}
-          />
-          <${Row} label=${t('effect')}>
-            <select
-              id="effect"
-              class="ctl"
-              value=${s.effect || 'none'}
-              aria-label=${t('effect')}
-              onChange=${(e) => act(setSetting, 'effect', e.target.value, poll)}
-            >
-              ${EFFECTS.map(
-                ([id, key]) =>
-                  html`<option value=${id} selected=${(s.effect || 'none') === id}>
-                    ${t(key)}
-                  </option>`,
-              )}
-            </select>
-          <//>
-        </div>
-        <div class="col-tiles">
-          <${Tile}
-            id="bTorch"
-            on=${!!s.torch}
-            label=${t('torch')}
-            onChange=${(v) => act(setSetting, 'torch', v ? 'on' : 'off', poll)}
-            icon="M12 3v3M12 18v3M5 12H2M22 12h-3M7.1 7.1L4.9 4.9M19.1 19.1l-2.2-2.2M7.1 16.9l-2.2 2.2M19.1 4.9l-2.2 2.2"
-          />
-          <${Tile}
-            id="bFocus"
-            on=${false}
-            label=${t('autofocus')}
-            onChange=${() => act(focus, 0.5, 0.5)}
-            momentary=${true}
-            icon="M12 18v-3M12 6V3M6 12H3M21 12h-3M7 7l1.8-1.8M15.2 7l1.8 1.8M7 17l1.8 1.8M15.2 17l1.8 1.8"
-          />
-          <${Tile}
-            id="bFocusLock"
-            on=${!!s.focus_locked}
-            label=${t('focusLock')}
-            onChange=${(v) => act(setSetting, 'focus_lock', v ? 'on' : 'off', poll)}
-            icon="M7 11h10v10H7zM9 11V7a3 3 0 0 1 6 0v4"
-          />
-          ${
-            /* ffc is the one endpoint that genuinely implements "toggle": it
+            <${LiveAudio} codec=${audio.codec} enabled=${!!audio.enabled} running=${running} />
+          </div>
+
+          ${flash && html`<div class="flash">${flash}</div>`}
+          ${showControls &&
+          html`<section class="controls-panel">
+            <div class="row">
+              <button
+                id="bStream"
+                class="big danger primary-weight"
+                disabled=${!running}
+                onClick=${() => act(setSetting, 'force_stop', '1')}
+              >
+                ${t('stop')}
+              </button>
+              <button
+                id="bStart"
+                class="big primary primary-weight"
+                onClick=${() => act(setSetting, 'force_start', '1')}
+              >
+                ${t('start')}
+              </button>
+              <button
+                class="big secondary"
+                id="bMode"
+                onClick=${() => setModeBoth(mode === 'mjpeg' ? 'hls' : 'mjpeg')}
+              >
+                ${t('mode')}: ${mode === 'mjpeg' ? 'MJPEG' : 'HLS'}
+              </button>
+              <button
+                id="bLL"
+                class=${'big secondary' + (lowLatency ? ' on' : '')}
+                onClick=${() => {
+                  const v = !lowLatency;
+                  setLowLatency(v);
+                  localStorage.setItem('ocubea_ll', v ? '1' : '0');
+                  // The client flag is half the job. The player cannot start a
+                  // segment before the muxer closes it, so the profile on the phone
+                  // is what sets the floor: LOW_LATENCY cuts segments to 120ms and
+                  // sync to 1, DEFAULT is 250ms/3. Measured on the phone, DEFAULT
+                  // put 4.14s of media on the playlist -- with `lowLatencyMode`
+                  // alone the button changed nothing an end viewer could see.
+                  act(setHlsProfile, v ? 'low' : 'default', poll);
+                }}
+              >
+                ${t('lowLatency')}: ${lowLatency ? t('on') : t('off')}
+              </button>
+              <${HlsQuality} />
+              <button
+                id="bShot"
+                class="big secondary"
+                onClick=${() => {
+                  const a = document.createElement('a');
+                  a.href = '/shot.jpg?t=' + Date.now();
+                  a.download = 'ocubea-' + Date.now() + '.jpg';
+                  a.click();
+                }}
+              >
+                ${t('snapshot')}
+              </button>
+            </div>
+          </section>`}
+
+          <section class="split" id="optics">
+            <h2 class="span2">${t('optics')}</h2>
+            <div class="col-ctl">
+              <${Row} label=${t('zoom')}>
+                <${Slider}
+                  value=${Math.round((zoomLevel - 1) * 100)}
+                  max=${Math.round((zoomMax - 1) * 100)}
+                  step=${1}
+                  id="zoom"
+                  label=${t('zoom')}
+                  onInput=${(v) => {
+                    // The phone reads any value <= 1 as a *step* rather than a level
+                    // (setZoom(1f + zoom)), so 1.00 itself lands on 2.0x. A hair above
+                    // 1 is the smallest absolute level it will honour, which is what
+                    // the bottom of the slider means to a user.
+                    const level = 1 + (zoomMax - 1) * (v / (Math.round((zoomMax - 1) * 100) || 1));
+                    act(ptz, { zoom: Math.max(1.01, level).toFixed(2) });
+                  }}
+                />
+                <input
+                  id="zoom-value"
+                  class="val num"
+                  type="number"
+                  inputmode="decimal"
+                  min="1.0"
+                  max=${zoomMax.toFixed(1)}
+                  step="0.1"
+                  value=${zoomLevel.toFixed(1)}
+                  aria-label=${t('zoom')}
+                  onChange=${(e) => {
+                    // A typed value has to go through the same mapping as the drag,
+                    // or the field would report one number while the camera held
+                    // another. The same 1.01 floor applies: 1.00 is a step, not a
+                    // level, to the phone.
+                    const typed = +e.target.value;
+                    if (!Number.isFinite(typed) || typed <= 1) return;
+                    const level = 1 + (zoomMax - 1) * ((typed - 1) / (zoomMax - 1 || 1));
+                    act(ptz, { zoom: Math.max(1.01, level).toFixed(2) });
+                  }}
+                />
+              <//>
+              <${JpegQuality}
+                value=${s.jpeg_quality != null ? s.jpeg_quality : 82}
+                onInput=${(v) => act(setSetting, 'jpeg_quality', v, poll)}
+              />
+              <${Row} label=${t('effect')}>
+                <select
+                  id="effect"
+                  class="ctl"
+                  value=${s.effect || 'none'}
+                  aria-label=${t('effect')}
+                  onChange=${(e) => act(setSetting, 'effect', e.target.value, poll)}
+                >
+                  ${EFFECTS.map(
+                    ([id, key]) =>
+                      html`<option value=${id} selected=${(s.effect || 'none') === id}>
+                        ${t(key)}
+                      </option>`,
+                  )}
+                </select>
+              <//>
+            </div>
+            <div class="col-tiles">
+              <${Tile}
+                id="bTorch"
+                on=${!!s.torch}
+                label=${t('torch')}
+                onChange=${(v) => act(setSetting, 'torch', v ? 'on' : 'off', poll)}
+                icon="M9 3h6l1 4v3l3 3v2H5v-2l3-3V7zM9 15v6M15 15v6M9 18h6"
+              />
+              <${Tile}
+                id="bFocus"
+                on=${false}
+                label=${t('autofocus')}
+                onChange=${() => act(focus, 0.5, 0.5)}
+                momentary=${true}
+                icon="M12 18v-3M12 6V3M6 12H3M21 12h-3M7 7l1.8-1.8M15.2 7l1.8 1.8M7 17l1.8 1.8M15.2 17l1.8 1.8"
+              />
+              <${Tile}
+                id="bFocusLock"
+                on=${!!s.focus_locked}
+                label=${t('focusLock')}
+                onChange=${(v) => act(setSetting, 'focus_lock', v ? 'on' : 'off', poll)}
+                icon="M7 11h10v10H7zM9 11V7a3 3 0 0 1 6 0v4"
+              />
+              ${
+                /* ffc is the one endpoint that genuinely implements "toggle": it
                     reads the camera state and inverts it (StreamServer.kt:890).
                     "front"/"back" are NOT accepted -- the arm checks value == "on",
                     so set=front answers "ok" and changes nothing, which is a second
                     way of getting a dead-looking control. Verified on the phone.*/ null
-          }
-          <${Tile}
-            id="bFlip"
-            on=${!!s.front_camera}
-            label=${t('flip')}
-            onChange=${() => act(setSetting, 'ffc', 'toggle', poll)}
-            icon="M4 8V5a1 1 0 011-1h3M20 8V5a1 1 0 00-1-1h-3M4 16v3a1 1 0 001 1h3M20 16v3a1 1 0 01-1 1h-3M4 12h16"
-          />
-        </div>
-        <div class="col-ctl">
-          <${Row} label=${t('quality')}>
-            <select
-              id="quality"
-              class="ctl"
-              value=${qualityKey(s.resolution)}
-              aria-label=${t('quality')}
-              onChange=${(e) => act(setSetting, 'quality', e.target.value, poll)}
-            >
-              ${QUALITIES.map(
-                ([id, label]) =>
-                  html`<option value=${id} selected=${qualityKey(s.resolution) === id}>
-                    ${label}
-                  </option>`,
-              )}
-            </select>
-          <//>
-          <${Orientation}
-            value=${s.orientation || 'landscape'}
-            options=${(s.avail && s.avail.orientation) || ORIENTATIONS}
-            onChange=${(v) => act(setSetting, 'orientation', v, poll)}
-          />
-        </div>
-      </section>
+              }
+              <${Tile}
+                id="bFlip"
+                on=${!!s.front_camera}
+                label=${t('flip')}
+                onChange=${() => act(setSetting, 'ffc', 'toggle', poll)}
+                icon="M4 8V5a1 1 0 011-1h3M20 8V5a1 1 0 00-1-1h-3M4 16v3a1 1 0 001 1h3M20 16v3a1 1 0 01-1 1h-3M4 12h16"
+              />
+            </div>
+            <div class="col-ctl">
+              <${Row} label=${t('quality')}>
+                <select
+                  id="quality"
+                  class="ctl"
+                  value=${qualityKey(s.resolution)}
+                  aria-label=${t('quality')}
+                  onChange=${(e) => act(setSetting, 'quality', e.target.value, poll)}
+                >
+                  ${QUALITIES.map(
+                    ([id, label]) =>
+                      html`<option value=${id} selected=${qualityKey(s.resolution) === id}>
+                        ${label}
+                      </option>`,
+                  )}
+                </select>
+              <//>
+              <${Orientation}
+                value=${s.orientation || 'landscape'}
+                options=${(s.avail && s.avail.orientation) || ORIENTATIONS}
+                onChange=${(v) => act(setSetting, 'orientation', v, poll)}
+              />
+            </div>
+          </section>
 
-      <section>
-        <h2>${t('security')}</h2>
-        <div class="tiles cols-2">
-          ${
-            /* onChange receives the NEXT state, not the current one. These two
+          <section id="security">
+            <h2>${t('security')}</h2>
+            <div class="tiles cols-2">
+              ${
+                /* onChange receives the NEXT state, not the current one. These two
               call sites used to discard it and send the literal string
               "toggle", which the phone reads as a fixed value: for
               night_vision ("value != off") that is always ON, for
@@ -1175,419 +1198,427 @@ function App() {
               -- the button looked fine and did the opposite of what its label
               said. Sending the real state works for every setting and needs no
               server-side toggle.*/ null
-          }
-          <${Tile}
-            id="bNight"
-            on=${!!s.night_vision}
-            label=${t('nightVision')}
-            onChange=${(v) => act(setSetting, 'night_vision', v ? 'on' : 'off', poll)}
-            icon="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5zM17 5.5h.01M19 8.5h.01"
-          />
-          <${Tile}
-            id="bMotion"
-            on=${!!motion.enabled}
-            label=${t('motion')}
-            onChange=${(v) => act(setSetting, 'motion_detection', v ? 'on' : 'off', poll)}
-            icon="M3 12h4l2-6 4 12 2-6h6"
-          />
-        </div>
-        <${Row} label=${t('sensitivity')}>
-          <${Slider}
-            value=${motion.sensitivity != null ? motion.sensitivity : 5}
-            min=${1}
-            max=${10}
-            step=${1}
-            id="sens"
-            label=${t('sensitivity')}
-            onInput=${(v) => act(setSetting, 'motion_sensitivity', v, poll)}
-          />
-          <span class="val">${motion.sensitivity != null ? motion.sensitivity : t('off')}</span>
-        <//>
-        <${Row} label=${t('preRecord')}>
-          <${Slider}
-            value=${preRecord}
-            min=${0}
-            max=${10}
-            step=${1}
-            id="pre"
-            label=${t('preRecord')}
-            onInput=${(v) => {
-              setPreRecord(v);
-              act(setSetting, 'pre_record_seconds', v, poll);
-            }}
-          />
-          <span class="val">${preRecord}${t('sec')}</span>
-        <//>
-        <${Row} label=${t('maxClip')}>
-          <${Slider}
-            value=${maxClip}
-            min=${10}
-            max=${600}
-            step=${10}
-            id="clip"
-            label=${t('maxClip')}
-            onInput=${(v) => {
-              setMaxClip(v);
-              act(setSetting, 'max_clip_seconds', v, poll);
-            }}
-          />
-          <span class="val">${maxClip}${t('sec')}</span>
-        <//>
-      </section>
-
-      <section>
-        <h2>${t('audio')}</h2>
-        <div class="tiles cols-1">
-          <${Tile}
-            id="bAudOn"
-            on=${!!audio.enabled}
-            label=${t('audioEnabled')}
-            onChange=${(v) => act(setSetting, 'audio_enabled', v ? 'on' : 'off', poll)}
-            icon="M4 9v6h4l5 4V5L8 9H4zM17 8.5a5 5 0 010 7M19.5 6a8.5 8.5 0 010 12"
-          />
-        </div>
-        ${AudioCodecs(audio.available).map(
-          ([id, key]) =>
-            html` <${Row} label=${t(key)}>
-              <input
-                id=${'ac_' + id}
-                type="radio"
-                name="acodec"
-                value=${id}
-                aria-label=${t(key)}
-                checked=${(audio.codec || 'none') === id}
-                onChange=${() => act(setAudioCodec, id, poll)}
+              }
+              <${Tile}
+                id="bNight"
+                on=${!!s.night_vision}
+                label=${t('nightVision')}
+                onChange=${(v) => act(setSetting, 'night_vision', v ? 'on' : 'off', poll)}
+                icon="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5zM17 5.5h.01M19 8.5h.01"
               />
-              <span class="dim">${t('audioNote_' + id)}</span>
-            <//>`,
-        )}
-        <p class="dim">${t('audioNote')}</p>
-        <dl>
-          <dt>${t('audioCodec')}</dt>
-          <dd>${audio.enabled ? audio.codec : t('off')}</dd>
-          <dt>${t('available')}</dt>
-          <dd>${audio.available || t('off')}</dd>
-        </dl>
-      </section>
-      <section class="ret">
-        <h2>${t('retention')}</h2>
-        <${Row} label=${t('maxSpaceMb')}>
-          <${Slider}
-            id="ret-space"
-            min=${64}
-            max=${65536}
-            step=${1}
-            value=${s.clip_max_space_mb ?? 4096}
-            label=${t('maxSpaceMb')}
-            onInput=${(v) => act(setSetting, 'clip_max_space_mb', v, poll)}
-          />
-          <input
-            id="ret-space-value"
-            class="val num"
-            type="number"
-            min="64"
-            max="65536"
-            step="1"
-            value=${s.clip_max_space_mb ?? 4096}
-            aria-label=${t('maxSpaceMb')}
-            onChange=${(e) => {
-              const typed = Math.max(64, Math.min(65536, Math.round(+e.target.value || 0)));
-              if (typed === s.clip_max_space_mb) return;
-              act(setSetting, 'clip_max_space_mb', typed, poll);
-            }}
-          />
-        <//>
-        <${Row} label=${t('maxAgeHours')}>
-          <${Slider}
-            id="ret-age"
-            min=${1}
-            max=${2160}
-            step=${1}
-            value=${s.clip_max_age_hours ?? 168}
-            label=${t('maxAgeHours')}
-            onInput=${(v) => act(setSetting, 'clip_max_age_hours', v, poll)}
-          />
-          <input
-            id="ret-age-value"
-            class="val num"
-            type="number"
-            min="1"
-            max="2160"
-            step="1"
-            value=${s.clip_max_age_hours ?? 168}
-            aria-label=${t('maxAgeHours')}
-            onChange=${(e) => {
-              const typed = Math.max(1, Math.min(2160, Math.round(+e.target.value || 0)));
-              if (typed === s.clip_max_age_hours) return;
-              act(setSetting, 'clip_max_age_hours', typed, poll);
-            }}
-          />
-        <//>
-        <${Row} label=${t('maxFiles')}>
-          <${Slider}
-            id="ret-files"
-            min=${10}
-            max=${5000}
-            step=${1}
-            value=${s.clip_max_files ?? 500}
-            label=${t('maxFiles')}
-            onInput=${(v) => act(setSetting, 'clip_max_files', v, poll)}
-          />
-          <input
-            id="ret-files-value"
-            class="val num"
-            type="number"
-            min="10"
-            max="5000"
-            step="1"
-            value=${s.clip_max_files ?? 500}
-            aria-label=${t('maxFiles')}
-            onChange=${(e) => {
-              const typed = Math.max(10, Math.min(5000, Math.round(+e.target.value || 0)));
-              if (typed === s.clip_max_files) return;
-              act(setSetting, 'clip_max_files', typed, poll);
-            }}
-          />
-        <//>
-      </section>
+              <${Tile}
+                id="bMotion"
+                on=${!!motion.enabled}
+                label=${t('motion')}
+                onChange=${(v) => act(setSetting, 'motion_detection', v ? 'on' : 'off', poll)}
+                icon="M3 12h4l2-6 4 12 2-6h6"
+              />
+            </div>
+            <${Row} label=${t('sensitivity')}>
+              <${Slider}
+                value=${motion.sensitivity != null ? motion.sensitivity : 1}
+                min=${1}
+                max=${10}
+                step=${1}
+                id="sens"
+                label=${t('sensitivity')}
+                onInput=${(v) => act(setSetting, 'motion_sensitivity', v, poll)}
+              />
+              <span class="val">${motion.sensitivity != null ? motion.sensitivity : t('off')}</span>
+            <//>
+            <${Row} label=${t('preRecord')}>
+              <${Slider}
+                value=${preRecord}
+                min=${0}
+                max=${10}
+                step=${1}
+                id="pre"
+                label=${t('preRecord')}
+                onInput=${(v) => {
+                  setPreRecord(v);
+                  act(setSetting, 'pre_record_seconds', v, poll);
+                }}
+              />
+              <span class="val">${preRecord}${t('sec')}</span>
+            <//>
+            <${Row} label=${t('maxClip')}>
+              <${Slider}
+                value=${maxClip}
+                min=${10}
+                max=${600}
+                step=${10}
+                id="clip"
+                label=${t('maxClip')}
+                onInput=${(v) => {
+                  setMaxClip(v);
+                  act(setSetting, 'max_clip_seconds', v, poll);
+                }}
+              />
+              <span class="val">${maxClip}${t('sec')}</span>
+            <//>
+          </section>
 
-      <section class="files">
-        <h2>${t('recordings')} ${recordings.length}</h2>
-        <div class="row">
-          <${Tile}
-            id="bRec"
-            on=${!!recording.enabled}
-            label=${t('continuousRecording')}
-            onChange=${(v) =>
-              act(setSetting, 'recording', v ? 'on' : 'off', async () => {
-                await poll();
-                await loadLists();
-              })}
-            icon="M12 14a2 2 0 100-4 2 2 0 000 4zM5.5 8.5h13l1 10h-15l1-10zM9 5l3-2 3 2"
-          />
-          <button id="bRefreshRec" class="ctl" onClick=${() => act(loadLists)}>
-            ${t('refresh')}
-          </button>
-          <!-- Disabled on an empty list rather than a no-op click: the bulk
+          <section id="audio">
+            <h2>${t('audio')}</h2>
+            <div class="tiles cols-1">
+              <${Tile}
+                id="bAudOn"
+                on=${!!audio.enabled}
+                label=${t('audioEnabled')}
+                onChange=${(v) => act(setSetting, 'audio_enabled', v ? 'on' : 'off', poll)}
+                icon="M4 9v6h4l5 4V5L8 9H4zM17 8.5a5 5 0 010 7M19.5 6a8.5 8.5 0 010 12"
+              />
+            </div>
+            ${AudioCodecs(audio.available).map(
+              ([id, key]) =>
+                html` <${Row} label=${t(key)}>
+                  <input
+                    id=${'ac_' + id}
+                    type="radio"
+                    name="acodec"
+                    value=${id}
+                    aria-label=${t(key)}
+                    checked=${(audio.codec || 'none') === id}
+                    onChange=${() => act(setAudioCodec, id, poll)}
+                  />
+                  <span class="dim">${t('audioNote_' + id)}</span>
+                <//>`,
+            )}
+            <p class="dim">${t('audioNote')}</p>
+            <dl>
+              <dt>${t('audioCodec')}</dt>
+              <dd>${audio.enabled ? audio.codec : t('off')}</dd>
+              <dt>${t('available')}</dt>
+              <dd>${audio.available || t('off')}</dd>
+            </dl>
+          </section>
+          <section class="ret">
+            <h2>${t('retention')}</h2>
+            <${Row} label=${t('maxSpaceMb')}>
+              <${Slider}
+                id="ret-space"
+                min=${64}
+                max=${65536}
+                step=${1}
+                value=${s.clip_max_space_mb ?? 4096}
+                label=${t('maxSpaceMb')}
+                onInput=${(v) => act(setSetting, 'clip_max_space_mb', v, poll)}
+              />
+              <input
+                id="ret-space-value"
+                class="val num"
+                type="number"
+                min="64"
+                max="65536"
+                step="1"
+                value=${s.clip_max_space_mb ?? 4096}
+                aria-label=${t('maxSpaceMb')}
+                onChange=${(e) => {
+                  const typed = Math.max(64, Math.min(65536, Math.round(+e.target.value || 0)));
+                  if (typed === s.clip_max_space_mb) return;
+                  act(setSetting, 'clip_max_space_mb', typed, poll);
+                }}
+              />
+            <//>
+            <${Row} label=${t('maxAgeHours')}>
+              <${Slider}
+                id="ret-age"
+                min=${1}
+                max=${2160}
+                step=${1}
+                value=${s.clip_max_age_hours ?? 168}
+                label=${t('maxAgeHours')}
+                onInput=${(v) => act(setSetting, 'clip_max_age_hours', v, poll)}
+              />
+              <input
+                id="ret-age-value"
+                class="val num"
+                type="number"
+                min="1"
+                max="2160"
+                step="1"
+                value=${s.clip_max_age_hours ?? 168}
+                aria-label=${t('maxAgeHours')}
+                onChange=${(e) => {
+                  const typed = Math.max(1, Math.min(2160, Math.round(+e.target.value || 0)));
+                  if (typed === s.clip_max_age_hours) return;
+                  act(setSetting, 'clip_max_age_hours', typed, poll);
+                }}
+              />
+            <//>
+            <${Row} label=${t('maxFiles')}>
+              <${Slider}
+                id="ret-files"
+                min=${10}
+                max=${5000}
+                step=${1}
+                value=${s.clip_max_files ?? 500}
+                label=${t('maxFiles')}
+                onInput=${(v) => act(setSetting, 'clip_max_files', v, poll)}
+              />
+              <input
+                id="ret-files-value"
+                class="val num"
+                type="number"
+                min="10"
+                max="5000"
+                step="1"
+                value=${s.clip_max_files ?? 500}
+                aria-label=${t('maxFiles')}
+                onChange=${(e) => {
+                  const typed = Math.max(10, Math.min(5000, Math.round(+e.target.value || 0)));
+                  if (typed === s.clip_max_files) return;
+                  act(setSetting, 'clip_max_files', typed, poll);
+                }}
+              />
+            <//>
+          </section>
+
+          <section class="files" id="recordings">
+            <h2>${t('recordings')} ${recordings.length}</h2>
+            <div class="row">
+              <${Tile}
+                id="bRec"
+                on=${!!recording.enabled}
+                label=${t('continuousRecording')}
+                onChange=${(v) =>
+                  act(setSetting, 'recording', v ? 'on' : 'off', async () => {
+                    await poll();
+                    await loadLists();
+                  })}
+                icon="M12 14a2 2 0 100-4 2 2 0 000 4zM5.5 8.5h13l1 10h-15l1-10zM9 5l3-2 3 2"
+              />
+              <button id="bRefreshRec" class="ctl" onClick=${() => act(loadLists)}>
+                ${t('refresh')}
+              </button>
+              <!-- Disabled on an empty list rather than a no-op click: the bulk
                delete walks the list client-side, so with nothing recorded it
                sends no request at all, and a live-looking button that does
                nothing is the same failure as the undefined helpers were. -->
-          <button
-            id="bDelAll"
-            class="ctl danger"
-            disabled=${recordings.length === 0}
-            onClick=${() => act(deleteAllRecordings, recordings, loadLists)}
-          >
-            ${t('deleteAll')}
-          </button>
-        </div>
-        ${recordings.length === 0
-          ? html`<p class="dim">${t('noRecordings')}</p>`
-          : recordings.map(
-              (r) =>
-                html` <div class="row file">
-                  <span class="name" title=${r.name}>${r.name}</span>
-                  <span class="size">${bytes(r.size)}</span>
-                  <a
-                    class="ctl"
-                    href=${'/recordings/' + encodeURIComponent(r.name)}
-                    download
-                    title=${t('download')}
-                    >↓</a
-                  >
-                  <button
-                    class="ctl"
-                    onClick=${() => act(deleteRecording, r.name, loadLists)}
-                    title=${t('deleteClip')}
-                  >
-                    ✕
-                  </button>
-                </div>`,
-            )}
-      </section>
+              <button
+                id="bDelAll"
+                class="ctl danger"
+                disabled=${recordings.length === 0}
+                onClick=${() => act(deleteAllRecordings, recordings, loadLists)}
+              >
+                ${t('deleteAll')}
+              </button>
+            </div>
+            ${recordings.length === 0
+              ? html`<p class="dim">${t('noRecordings')}</p>`
+              : recordings.map(
+                  (r) =>
+                    html` <div class="row file">
+                      <span class="name" title=${r.name}>${r.name}</span>
+                      <span class="size">${bytes(r.size)}</span>
+                      <a
+                        class="ctl"
+                        href=${'/recordings/' + encodeURIComponent(r.name)}
+                        download
+                        title=${t('download')}
+                        >↓</a
+                      >
+                      <button
+                        class="ctl"
+                        onClick=${() => act(deleteRecording, r.name, loadLists)}
+                        title=${t('deleteClip')}
+                      >
+                        ✕
+                      </button>
+                    </div>`,
+                )}
+          </section>
 
-      <section class="files">
-        <h2>${t('clips')} ${clips.length}</h2>
-        <!-- Telemetry the old UI showed and this one had dropped entirely.
+          <section class="files" id="clips">
+            <h2>${t('clips')} ${clips.length}</h2>
+            <!-- Telemetry the old UI showed and this one had dropped entirely.
              "Record 30s" used to give no feedback at all while it wrote, and a
              failing write reported nothing -- the error field is the phone's
              own clipState error, and dropped frames are the one number that
              says the encoder was falling behind. -->
-        ${clipRec &&
-        html` <dl class="kv">
-          <dt>${t('recState')}</dt>
-          <dd>${clipRec.active ? t('recording') : clipRec.armed ? t('armed') : t('idle')}</dd>
-          ${clipRec.file &&
-          html`<dt>${t('recFile')}</dt>
-            <dd>${clipRec.file}</dd>`}
-          <dt>${t('recFrames')}</dt>
-          <dd>${clipRec.frames}</dd>
-          ${clipRec.dropped > 0 &&
-          html`<dt>${t('recDropped')}</dt>
-            <dd class="warn">${clipRec.dropped}</dd>`}
-          ${clipRec.bytes > 0 &&
-          html`<dt>${t('recBytes')}</dt>
-            <dd>${bytes(clipRec.bytes)}</dd>`}
-          ${clipRec.error &&
-          html`<dt>${t('recError')}</dt>
-            <dd class="warn">${clipRec.error}</dd>`}
-        </dl>`}
-        <div class="row">
-          <button id="bRecNow" class="ctl primary" onClick=${() => act(recordNow, 30, loadLists)}>
-            ${t('recordNow')}
-          </button>
-          <button id="bRecStop" class="ctl" onClick=${() => act(stopClipRecording, loadLists)}>
-            ${t('stopClip')}
-          </button>
-          <button id="bRefreshClips" class="ctl" onClick=${() => act(loadLists)}>
-            ${t('refresh')}
-          </button>
-          <button
-            id="bPruneClips"
-            class="ctl"
-            disabled=${clips.length === 0}
-            onClick=${() => act(pruneClips, loadLists)}
-          >
-            ${t('applyLimits')}
-          </button>
-          <button
-            id="bClearClips"
-            class="ctl danger"
-            disabled=${clips.length === 0}
-            onClick=${() => act(clearClips, loadLists)}
-          >
-            ${t('deleteAll')}
-          </button>
-        </div>
-        ${clips.length === 0
-          ? html`<p class="dim">${t('noClips')}</p>`
-          : clips.map(
-              (c) =>
-                html` <div class="row file">
-                  <span class="name" title=${c.name} onClick=${() => setClipPreview(c.name)}
-                    >${c.name}</span
-                  >
-                  <span class="size">${bytes(c.size)}</span>
-                  <a
-                    class="ctl"
-                    href=${'/clips/' + encodeURIComponent(c.name)}
-                    download
-                    title=${t('download')}
-                    >↓</a
-                  >
-                  <button
-                    id="clipDelete"
-                    class="ctl"
-                    onClick=${() => act(clipOnFile, 'delete', c.name, loadLists)}
-                    title=${t('deleteClip')}
-                  >
-                    ✕
-                  </button>
-                </div>`,
-            )}
-      </section>
+            ${clipRec &&
+            html` <dl class="kv">
+              <dt>${t('recState')}</dt>
+              <dd>${clipRec.active ? t('recording') : clipRec.armed ? t('armed') : t('idle')}</dd>
+              ${clipRec.file &&
+              html`<dt>${t('recFile')}</dt>
+                <dd>${clipRec.file}</dd>`}
+              <dt>${t('recFrames')}</dt>
+              <dd>${clipRec.frames}</dd>
+              ${clipRec.dropped > 0 &&
+              html`<dt>${t('recDropped')}</dt>
+                <dd class="warn">${clipRec.dropped}</dd>`}
+              ${clipRec.bytes > 0 &&
+              html`<dt>${t('recBytes')}</dt>
+                <dd>${bytes(clipRec.bytes)}</dd>`}
+              ${clipRec.error &&
+              html`<dt>${t('recError')}</dt>
+                <dd class="warn">${clipRec.error}</dd>`}
+            </dl>`}
+            <div class="row">
+              <button
+                id="bRecNow"
+                class="ctl primary"
+                onClick=${() => act(recordNow, 30, loadLists)}
+              >
+                ${t('recordNow')}
+              </button>
+              <button id="bRecStop" class="ctl" onClick=${() => act(stopClipRecording, loadLists)}>
+                ${t('stopClip')}
+              </button>
+              <button id="bRefreshClips" class="ctl" onClick=${() => act(loadLists)}>
+                ${t('refresh')}
+              </button>
+              <button
+                id="bPruneClips"
+                class="ctl"
+                disabled=${clips.length === 0}
+                onClick=${() => act(pruneClips, loadLists)}
+              >
+                ${t('applyLimits')}
+              </button>
+              <button
+                id="bClearClips"
+                class="ctl danger"
+                disabled=${clips.length === 0}
+                onClick=${() => act(clearClips, loadLists)}
+              >
+                ${t('deleteAll')}
+              </button>
+            </div>
+            ${clips.length === 0
+              ? html`<p class="dim">${t('noClips')}</p>`
+              : clips.map(
+                  (c) =>
+                    html` <div class="row file">
+                      <span class="name" title=${c.name} onClick=${() => setClipPreview(c.name)}
+                        >${c.name}</span
+                      >
+                      <span class="size">${bytes(c.size)}</span>
+                      <a
+                        class="ctl"
+                        href=${'/clips/' + encodeURIComponent(c.name)}
+                        download
+                        title=${t('download')}
+                        >↓</a
+                      >
+                      <button
+                        id="clipDelete"
+                        class="ctl"
+                        onClick=${() => act(clipOnFile, 'delete', c.name, loadLists)}
+                        title=${t('deleteClip')}
+                      >
+                        ✕
+                      </button>
+                    </div>`,
+                )}
+          </section>
 
-      <section>
-        <h2>${t('device')}</h2>
-        <dl>
-          <dt>Model</dt>
-          <dd>${sensorsDev.model || t('noData')}</dd>
-          <dt>${t('battery')}</dt>
-          <dd>
-            ${sensors && sensors.battery
-              ? sensors.battery.level +
-                '% · ' +
-                (sensors.battery.status ? t('battery_' + sensors.battery.status) : t('noData'))
-              : t('noData')}
-          </dd>
-          <dt>${t('storage')}</dt>
-          <dd>
-            ${sensors && sensors.storage ? bytes(sensors.storage.free_mb * 1048576) : t('noData')}
-          </dd>
-        </dl>
-      </section>
+          <section id="device">
+            <h2>${t('device')}</h2>
+            <dl>
+              <dt>Model</dt>
+              <dd>${sensorsDev.model || t('noData')}</dd>
+              <dt>${t('battery')}</dt>
+              <dd>
+                ${sensors && sensors.battery
+                  ? sensors.battery.level +
+                    '% · ' +
+                    (sensors.battery.status ? t('battery_' + sensors.battery.status) : t('noData'))
+                  : t('noData')}
+              </dd>
+              <dt>${t('storage')}</dt>
+              <dd>
+                ${sensors && sensors.storage
+                  ? bytes(sensors.storage.free_mb * 1048576)
+                  : t('noData')}
+              </dd>
+            </dl>
+          </section>
 
-      ${clipPreview &&
-      html` <section class="preview">
-        <h2>${t('clipPreview')}</h2>
-        <video
-          src=${'/clips/' + encodeURIComponent(clipPreview)}
-          controls
-          autoplay
-          playsinline
-          style="width:100%;max-height:60vh;background:#000"
-        ></video>
-        <div class="row">
-          <a class="ctl" href=${'/clips/' + encodeURIComponent(clipPreview)} download
-            >${t('download')}</a
-          >
-          <button id="clipCloseBtn" class="ctl danger" onClick=${() => setClipPreview(null)}>
-            ${t('close')}
-          </button>
-        </div>
-      </section>`}
+          ${clipPreview &&
+          html` <section class="preview">
+            <h2>${t('clipPreview')}</h2>
+            <video
+              src=${'/clips/' + encodeURIComponent(clipPreview)}
+              controls
+              autoplay
+              playsinline
+              style="width:100%;max-height:60vh;background:#000"
+            ></video>
+            <div class="row">
+              <a class="ctl" href=${'/clips/' + encodeURIComponent(clipPreview)} download
+                >${t('download')}</a
+              >
+              <button id="clipCloseBtn" class="ctl danger" onClick=${() => setClipPreview(null)}>
+                ${t('close')}
+              </button>
+            </div>
+          </section>`}
 
-      <section>
-        <h2>${t('api')}</h2>
-        <${Row} label=${t('token')}>
-          <input
-            class="text"
-            type="password"
-            value=${token}
-            placeholder="…"
-            onInput=${(e) => setTokenState(e.target.value)}
-            onChange=${(e) => {
-              setToken(e.target.value);
-              setTokenState(e.target.value);
-            }}
-          />
-        <//>
-        <p class="dim">${t('tokenHint')}</p>
-      </section>
-      <details class="prof">
-        <summary>${t('performance')}</summary>
-        <div class="prof-head">
-          <button class="btn" onClick=${toggleProfiling}>
-            ${metrics && metrics.enabled ? t('stopProfiling') : t('startProfiling')}
-          </button>
-          <span class="dim">${t('profilingNote')}</span>
-        </div>
-        <dl>
-          <dt>FPS</dt>
-          <dd>${prof.fps}</dd>
-          <dt>${t('JS heap (MB)') || 'JS heap (MB)'}</dt>
-          <dd>${prof.heap}</dd>
-        </dl>
-        ${!(metrics && metrics.enabled)
-          ? html`<p class="dim">${t('profilingOff')}</p>`
-          : html`<div>
-              ${metrics && metrics.rejected > 0
-                ? html`<p class="dim">
-                    ${t('profilingRejected')}: ${metrics.rejected}/${metrics.max_spans || 64}
-                  </p>`
-                : null}
-              ${spans.length
-                ? html`<div class="bars">
-                    ${spans.map(
-                      ([name, s]) =>
-                        html`<div
-                          class="bar"
-                          title=${`p50 ${s.p50_ms.toFixed(2)} · p95 ${s.p95_ms.toFixed(2)} · p99 ${s.p99_ms.toFixed(2)} · max ${s.max_ms.toFixed(2)} · mean ${s.mean_ms.toFixed(2)} ms`}
-                        >
-                          <span class="bar-name">${name}</span>
-                          <span class="bar-track"
-                            ><i
-                              style=${{ width: Math.max(2, (s.p95_ms / spansMax) * 100) + '%' }}
-                            ></i
-                          ></span>
-                          <span class="bar-val num">${s.p95_ms.toFixed(2)} ms · ${s.n}</span>
-                        </div>`,
-                    )}
-                  </div>`
-                : html`<p class="dim">${t('profilingNoSpans')}</p>`}
-            </div>`}
-      </details>
-    </main>
+          <section id="api">
+            <h2>${t('api')}</h2>
+            <${Row} label=${t('token')}>
+              <input
+                class="text"
+                type="password"
+                value=${token}
+                placeholder="…"
+                onInput=${(e) => setTokenState(e.target.value)}
+                onChange=${(e) => {
+                  setToken(e.target.value);
+                  setTokenState(e.target.value);
+                }}
+              />
+            <//>
+            <p class="dim">${t('tokenHint')}</p>
+          </section>
+          <details class="prof" id="prof">
+            <summary>${t('performance')}</summary>
+            <div class="prof-head">
+              <button class="btn" onClick=${toggleProfiling}>
+                ${metrics && metrics.enabled ? t('stopProfiling') : t('startProfiling')}
+              </button>
+              <span class="dim">${t('profilingNote')}</span>
+            </div>
+            <dl>
+              <dt>FPS</dt>
+              <dd>${prof.fps}</dd>
+              <dt>${t('JS heap (MB)') || 'JS heap (MB)'}</dt>
+              <dd>${prof.heap}</dd>
+            </dl>
+            ${!(metrics && metrics.enabled)
+              ? html`<p class="dim">${t('profilingOff')}</p>`
+              : html`<div>
+                  ${metrics && metrics.rejected > 0
+                    ? html`<p class="dim">
+                        ${t('profilingRejected')}: ${metrics.rejected}/${metrics.max_spans || 64}
+                      </p>`
+                    : null}
+                  ${spans.length
+                    ? html`<div class="bars">
+                        ${spans.map(
+                          ([name, s]) =>
+                            html`<div
+                              class="bar"
+                              title=${`p50 ${s.p50_ms.toFixed(2)} · p95 ${s.p95_ms.toFixed(2)} · p99 ${s.p99_ms.toFixed(2)} · max ${s.max_ms.toFixed(2)} · mean ${s.mean_ms.toFixed(2)} ms`}
+                            >
+                              <span class="bar-name">${name}</span>
+                              <span class="bar-track"
+                                ><i
+                                  style=${{ width: Math.max(2, (s.p95_ms / spansMax) * 100) + '%' }}
+                                ></i
+                              ></span>
+                              <span class="bar-val num">${s.p95_ms.toFixed(2)} ms · ${s.n}</span>
+                            </div>`,
+                        )}
+                      </div>`
+                    : html`<p class="dim">${t('profilingNoSpans')}</p>`}
+                </div>`}
+          </details>
+        </main>
+      </div>
+    </div>
   `;
 }
 
