@@ -19,8 +19,8 @@ object OnvifSoap {
      * here and missing from deviceServiceResponse() is a promise the device cannot
      * keep, so the two lists are the same one.
      */
-    fun deviceServiceWsdl(host: String, port: Int): String {
-        val endpoint = "http://$host:$port/onvif/device_service"
+    fun deviceServiceWsdl(host: String, port: Int, scheme: String = "http"): String {
+        val endpoint = "$scheme://$host:$port/onvif/device_service"
         val ops = OPERATIONS.joinToString("\n") { op ->
             """    <operation name="$op">
       <input message="tns:${op}Request"/>
@@ -147,6 +147,7 @@ $ops
         // so an operation carrying parameters (SendAuxiliaryCommand's
         // AuxiliaryCommand) cannot read them from `action`; this is where they are.
         soapBody: String = "",
+        scheme: String = "http",
     ): String {
         val auxiliaryCommands = auxiliaryCommands(torchCapable)
         // Prefer RTSP only when the listener is genuinely bound. `rtspPort` is 0
@@ -156,9 +157,9 @@ $ops
         // rtsp://host:0 is what status.json used to report, and it is useless to a
         // client, so the same rule applies here: no live listener, no RTSP URI.
         val rtspLive = rtspPort in 1024..65535
-        val streamUri = if (rtspLive) "rtsp://$host:$rtspPort/h264.sdp" else "http://$host:$port/video"
+        val streamUri = if (rtspLive) "rtsp://$host:$rtspPort/h264.sdp" else "$scheme://$host:$port/video"
         val streamTransport = if (rtspLive) "RTP/AVP/TCP;unicast;interleaved=0-1" else "HTTP"
-        val snapshotUri = "http://$host:$port/shot.jpg"
+        val snapshotUri = "$scheme://$host:$port/shot.jpg"
         val body = when {
             action.contains("GetDeviceInformation") -> """
                 <tds:GetDeviceInformationResponse>
@@ -177,10 +178,11 @@ $ops
             action.contains("GetCapabilities") -> """
                 <tds:GetCapabilitiesResponse>
                   <tds:Capabilities>
-                    <tt:Device><tt:XAddr>http://$host:$port/onvif/device_service</tt:XAddr></tt:Device>
-                    <tt:Media><tt:XAddr>http://$host:$port/onvif/device_service</tt:XAddr>
+                    <tt:Device><tt:XAddr>$scheme://$host:$port/onvif/device_service</tt:XAddr></tt:Device>
+                    <tt:Media><tt:XAddr>$scheme://$host:$port/onvif/device_service</tt:XAddr>
                       <tt:StreamingCapabilities><tt:RTPMulticast>false</tt:RTPMulticast><tt:RTP_TCP>false</tt:RTP_TCP><tt:RTP_UDP>false</tt:RTP_UDP></tt:StreamingCapabilities>
                     </tt:Media>
+                    <tt:Events><tt:XAddr>${OnvifEvents.eventXAddr("$scheme://$host:$port")}</tt:XAddr><tt:WSSubscriptionPolicySupport>false</tt:WSSubscriptionPolicySupport><tt:WSPullPointSupport>true</tt:WSPullPointSupport><tt:WSPausableSubscriptionManagerInterfaceSupport>false</tt:WSPausableSubscriptionManagerInterfaceSupport></tt:Events>
                   </tds:Capabilities>
                 </tds:GetCapabilitiesResponse>"""
 
@@ -255,8 +257,9 @@ $ops
 
             action.contains("GetServices") -> """
                 <tds:GetServicesResponse>
-                  <tds:Service><tds:Namespace>http://www.onvif.org/ver10/device/wsdl</tds:Namespace><tds:XAddr>http://$host:$port/onvif/device_service</tds:XAddr></tds:Service>
-                  <tds:Service><tds:Namespace>http://www.onvif.org/ver10/media/wsdl</tds:Namespace><tds:XAddr>http://$host:$port/onvif/device_service</tds:XAddr></tds:Service>
+                  <tds:Service><tds:Namespace>http://www.onvif.org/ver10/device/wsdl</tds:Namespace><tds:XAddr>$scheme://$host:$port/onvif/device_service</tds:XAddr></tds:Service>
+                  <tds:Service><tds:Namespace>http://www.onvif.org/ver10/media/wsdl</tds:Namespace><tds:XAddr>$scheme://$host:$port/onvif/device_service</tds:XAddr></tds:Service>
+                  <tds:Service><tds:Namespace>http://www.onvif.org/ver10/events/wsdl</tds:Namespace><tds:XAddr>${OnvifEvents.eventXAddr("$scheme://$host:$port")}</tds:XAddr></tds:Service>
                 </tds:GetServicesResponse>"""
 
             else -> "<tds:Fault><s:Code><s:Value>s:Sender</s:Value></s:Code><s:Reason><s:Text>ActionNotSupported</s:Text></s:Reason></tds:Fault>"
@@ -299,7 +302,7 @@ $ops
         val fromBody = Regex("<(?:[A-Za-z][\\w.-]*:)?([A-Za-z][\\w.-]*)")
             .findAll(soapBody)
             .map { it.groupValues[1] }
-            .firstOrNull { name -> OPERATIONS.contains(name) }
+            .firstOrNull { name -> OPERATIONS.contains(name) || OnvifEvents.OPERATIONS.contains(name) }
         if (fromBody != null) return fromBody
 
         // The action header, for a client that puts the operation there and sends
@@ -308,7 +311,7 @@ $ops
             .findAll(soapBody)
             .map { it.groupValues[1].trim().trim('"') }
             .map { it.substringAfterLast('/').substringAfterLast(':') }
-            .firstOrNull { candidate -> OPERATIONS.contains(candidate) }
+            .firstOrNull { candidate -> OPERATIONS.contains(candidate) || OnvifEvents.OPERATIONS.contains(candidate) }
         if (fromHeader != null) return fromHeader
 
         return ""
