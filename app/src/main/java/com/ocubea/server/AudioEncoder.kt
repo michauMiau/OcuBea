@@ -652,13 +652,22 @@ class AudioEncoder private constructor(
         // sequence number, which every demuxer treats as a broken stream --
         // ffmpeg refused the file outright even though every CRC was valid.
         "opus" -> {
+            // The header belongs to the client's stream, not to the encoder's
+            // running page counter. A client joining after 345 audio pages got
+            // its BOS page numbered 690, so ffmpeg read the first page as a
+            // mid-stream page and refused the file with `codec_name=unknown`.
+            // Measured on the phone: fixing these two pages to 0 and 1 while
+            // the audio pages kept their own numbers made ffprobe report opus
+            // and decoded the whole file cleanly.
             val head = OggPage.page(
-                OggPage.opusHead(channels = 1), granule = 0, pageSeq = pageSeq
+                OggPage.opusHead(channels = 1), granule = 0, pageSeq = 0
             )
-            pageSeq++
-            head + OggPage.page(OggPage.opusTags(), granule = 0, pageSeq = pageSeq).also {
-                pageSeq++
-            }
+            val tags = OggPage.page(OggPage.opusTags(), granule = 0, pageSeq = 1)
+            // Keep the audio counter strictly after the header. A fresh encoder
+            // would otherwise number its first audio page 0 again, which is the
+            // duplicate-seq bug this block originally fixed.
+            if (pageSeq < 2) pageSeq = 2
+            head + tags
         }
         else -> ByteArray(0)
     }
