@@ -68,6 +68,9 @@ class RtspServer(
      * reporting a healthy connection.
      */
     private val encoderCodecConfig: () -> ByteArray?,
+    private val setSubFrameTap: (((H264Encoder.Sample) -> Unit)?) -> Unit = {},
+    private val ensureSubEncoder: () -> Boolean = { false },
+    private val subEncoderCodecConfig: () -> ByteArray? = { null },
 ) {
     private val sessions = AtomicInteger(0)
     private val clientsSeen = AtomicLong(0)
@@ -102,6 +105,11 @@ class RtspServer(
             java.util.concurrent.ConcurrentHashMap<
                 (H264Encoder.Sample) -> Unit, Boolean>(),
         )
+    private val subSinks: MutableSet<(H264Encoder.Sample) -> Unit> =
+        java.util.Collections.newSetFromMap(
+            java.util.concurrent.ConcurrentHashMap<
+                (H264Encoder.Sample) -> Unit, Boolean>(),
+        )
 
     /**
      * The frame loop's entry point: offer one encoded access unit to every client.
@@ -115,6 +123,14 @@ class RtspServer(
         for (sink in sinks) {
             val ok = runCatching { sink(sample) }.isSuccess
             if (!ok) sinks.remove(sink)
+        }
+    }
+
+    fun offerSubSample(sample: H264Encoder.Sample) {
+        if (subSinks.isEmpty()) return
+        for (sink in subSinks) {
+            val ok = runCatching { sink(sample) }.isSuccess
+            if (!ok) subSinks.remove(sink)
         }
     }
 
@@ -349,8 +365,10 @@ class RtspServer(
                         // only ever answer "not available" -- which is exactly what it
                         // did: startHls reported OK and isEncoding=true in the same
                         // millisecond, and this guard still refused.
-                        if (videoChannel >= 0) setFrameTap(::offerSample)
-                        val encoderReady = videoChannel < 0 || ensureEncoder()
+                        val isSub = isSubRequest(uri)
+                        val tapSetter = if (isSub) setSubFrameTap else setFrameTap
+                        if (videoChannel >= 0) tapSetter(if (isSub) ::offerSubSample else ::offerSample)
+                        val encoderReady = videoChannel < 0 || (if (isSub) ensureSubEncoder() else ensureEncoder())
 
                         if (!encoderReady) {
                             // Refuse rather than answer 200 and send nothing. Same
@@ -359,7 +377,7 @@ class RtspServer(
                             // broken, and nothing in RTSP lets it tell that apart
                             // from a camera that genuinely has nothing to send.
                             android.util.Log.w("OcuBeaRtsp", "PLAY refused: no encoder")
-                            setFrameTap(null)
+                            tapSetter(null)
                             response(output, cseq, 503, "No encoder available", emptyList())
                             continue
                         }
@@ -368,7 +386,7 @@ class RtspServer(
                             "Range: npt=0.000-",
                             "RTP-Info: url=$uri;seq=1;rtptime=0",
                         ))
-                        stopVideo = registerVideoSink(videoChannel, output)
+                        stopVideo = registerVideoSink(videoChannel, output, isSub)
                         // The ring was opened at SETUP, so a client that subscribes
                         // to audio and never sends PLAY still releases it in the
                         // finally.
@@ -412,6 +430,7 @@ class RtspServer(
             runCatching { stopVideo?.invoke() }
             // Clear the tap when the last sink is gone, so a stopped camera does
             // not leave a tap pointing at a server nobody is listening to.
+            if (subSinks.isEmpty()) setSubFrameTap(null)
             if (sinks.isEmpty()) setFrameTap(null)
             // Order matters: close the stream first so the reader stops, then
             // release the client that owns the encoder slot. Releasing first
@@ -436,7 +455,7 @@ class RtspServer(
      * camera's hot path and must never wait on a client on the LAN.
      */
     private fun registerVideoSink(
-        channel: Int, output: OutputStream,
+        channel: Int, output: OutputStream, isSub: Boolean = false,
     ): (() -> Unit)? {
         if (channel < 0) return null
         // Per-session, so two clients cannot trip over each other's count.
@@ -480,7 +499,7 @@ class RtspServer(
             // RFC 6184 section 8.2 describes repeating them in a periodic refresh,
             // not on every keyframe, and a client's SDP already carries them.
             val withParams =
-                if (sample.keyframe && keyframesSent == 0) prependParameterSets(sample.data)
+                if (sample.keyframe && keyframesSent == 0) prependParameterSets(sample.data, isSub)
                 else sample.data
             if (sample.keyframe) keyframesSent++
             writeH264Rtp(output, channel, withParams)
@@ -489,6 +508,7 @@ class RtspServer(
             videoTs.set((sample.ptsUs / 1000L) * 90L / 1000L)
             packetsSent.incrementAndGet()
         }
+        val sinks = if (isSub) subSinks else sinks
         sinks.add(sink)
         return { sinks.remove(sink) }
     }
@@ -617,6 +637,14 @@ class RtspServer(
                 if (pendingLen < frame) break
                 writeRtp(output, channel, PTYPE_PCM,
                     byteArrayOf(
+                        // RFC 3640 AU-headers-section length, in BITS, before the
+                        // AU header itself. sizelength=16 with no index fields
+                        // makes exactly one 16-bit AU header: 0x0010. Sending the
+                        // AU size alone made ffmpeg read it as the section length
+                        // -- 209 bits instead of 16 -- then reject every packet
+                        // with `First AU larger than packet size` (measured 65 of
+                        // them in 12 s, zero after this prefix was added).
+                        0x00, 0x10,
                         ((frame shr 8) and 0xFF).toByte(),
                         (frame and 0xFF).toByte(),
                     ), 0, AAC_AU_HEADER_BYTES,
@@ -761,12 +789,14 @@ class RtspServer(
      * effect of "not ready yet" is that the frame goes out as it was.
      */
     /** The encoder's SPS/PPS as an Annex-B prefix, or empty before it has any. */
-    private fun parameterSetsAnnextB(): ByteArray =
-        com.ocubea.stream.H264Rtp.parameterSetsAnnextB(encoderCodecConfig() ?: ByteArray(0))
+    private fun parameterSetsAnnextB(isSub: Boolean = false): ByteArray =
+        com.ocubea.stream.H264Rtp.parameterSetsAnnextB(
+            (if (isSub) subEncoderCodecConfig() else encoderCodecConfig()) ?: ByteArray(0),
+        )
 
     /** [prefix] followed by [accessUnit], without copying more than needed. */
-    private fun prependParameterSets(accessUnit: ByteArray): ByteArray {
-        val prefix = parameterSetsAnnextB()
+    private fun prependParameterSets(accessUnit: ByteArray, isSub: Boolean = false): ByteArray {
+        val prefix = parameterSetsAnnextB(isSub)
         if (prefix.isEmpty()) return accessUnit
         val out = ByteArray(prefix.size + accessUnit.size)
         System.arraycopy(prefix, 0, out, 0, prefix.size)
@@ -852,12 +882,7 @@ class RtspServer(
         hdr[5] = ((t shr 16) and 0xFF).toByte()
         hdr[6] = ((t shr 8) and 0xFF).toByte()
         hdr[7] = (t and 0xFF).toByte()
-        // Samples per packet, 0 for video: each access unit is its own instant.
-        //
-        // `length` is the prefix length here, so dividing it by 2 is only right
-        // for L16 and only when the whole payload is PCM. For AAC the caller
-        // passes the frame's real sample count, because the AU-headers prefix
-        // is not audio at all and would drag the number down.
+        // `samples` is written into hdr[8..11], which is SSRC, not timestamp.
         val samples = samplesOverride
             ?: (if (payloadType == PTYPE_PCM) length / BYTES_PER_SAMPLE else 0)
         hdr[8] = ((samples shr 24) and 0xFF).toByte()
@@ -899,6 +924,7 @@ class RtspServer(
     private fun describe(output: OutputStream, cseq: String, uri: String) {
         val (_, tracks) = parseSdpUri(uri)
         val stem = sdpStem(uri)
+        val isSub = isSubRequest(uri)
 
         // Opus is the pydroid default and this build cannot carry it.
         if (stem.contains("opus")) {
@@ -929,7 +955,7 @@ class RtspServer(
         // and the parameter sets could be attached -- but they cannot be attached
         // retroactively to an SDP already sent.
         if (tracks.contains("video")) {
-            ensureEncoder()
+            if (isSub) ensureSubEncoder() else ensureEncoder()
         }
 
         val body = StringBuilder()
@@ -938,7 +964,7 @@ class RtspServer(
         // a phone often enough that a player reading o= instead of Content-Base
         // would try to stream from 127.0.0.1.
         body.append("o=- 0 0 IN IP4 ${localHost()}\r\n")
-        body.append("s=${config.deviceName}\r\n")
+        body.append("s=${config.deviceName}${if (isSub) " substream" else ""}\r\n")
         body.append("c=IN IP4 0.0.0.0\r\n")
         body.append("t=0 0\r\n")
         body.append("a=control:*\r\n")
@@ -962,7 +988,7 @@ class RtspServer(
         // packetization-mode as well, so a client that had been told how to
         // packetize lost that on exactly the run where SPS/PPS were not ready --
         // a regression shipped inside the fix for a regression.
-        val sprop = encoderCodecConfig()?.let {
+        val sprop = (if (isSub) subEncoderCodecConfig() else encoderCodecConfig())?.let {
             com.ocubea.stream.H264Rtp.spsPpsBase64(it)
         }
         val fmtp = buildString {
@@ -1078,6 +1104,12 @@ class RtspServer(
      * Split on segments and take the first one that is not a track control, so
      * both shapes work: h264.sdp and h264.sdp/trackID=0 give `h264`.
      */
+    private fun isSubRequest(uri: String): Boolean {
+        val stem = sdpStem(uri)
+        return stem == "sub" || stem == "substream" || stem == "h264_sub" || stem == "h264_substream" ||
+            stem == "sub_h264"
+    }
+
     private fun sdpStem(uri: String): String {
         val path = uri.substringBefore('?').substringAfter("://")
             .substringAfter('/', "").ifEmpty { "" }
@@ -1114,7 +1146,7 @@ class RtspServer(
         val audio = stem.contains("pcm") || stem.contains("opus") || stem.contains("aac") ||
             stem.contains("ulaw") || stem.contains("alaw") || stem.contains("audio")
         if (audio) tracks.add("audio")
-        if (!audio && (stem.contains("h264") || stem.contains("video"))) tracks.add("video")
+        if (!audio && (stem.contains("h264") || stem.contains("video") || isSubRequest(uri))) tracks.add("video")
 
         // An explicit trackID overrides the stem, because the aggregate
         // `h264_pcm.sdp` is the URL every client is told to use and it carries
@@ -1177,7 +1209,8 @@ class RtspServer(
          * measured as SETUP 200, PLAY 200, then zero RTP packets forever, with
          * the encoder still producing (`packets_out` climbing, `empty_out` 0).
          */
-        const val AAC_AU_HEADER_BYTES = 2
+        // Two bytes of AU-headers-length (0x0010) plus the 16-bit AU size.
+        const val AAC_AU_HEADER_BYTES = 4
         const val ADTS_HEADER_BYTES = 7
         /**
          * What AAC-hbr packets on this wire actually are, read out of the ADTS

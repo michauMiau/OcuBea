@@ -149,6 +149,31 @@ def sdp_audio_declares_chosen_codec() -> tuple[bool, str]:
     return True, "aac/opus/amrnb/flac each declare their own payload type, and it is used"
 
 
+def aac_au_headers_length_prefix() -> tuple[bool, str]:
+    """RFC 3640 needs a 16-bit AU-headers-length before the AU header itself.
+
+    Measured through a TCP proxy on the phone: without it, ffmpeg read the AU
+    size (0x00d1 = 209) as the section length in BITS, then rejected every
+    packet with `First AU larger than packet size` -- 65 errors in 12 s. Adding
+    the literal 0x0010 prefix through the proxy dropped that count to zero.
+    The constant alone is not enough: the array written to the wire has to
+    carry the prefix, or the check passes while the bytes stay wrong.
+    """
+    src = Path(REPO, "app", "src", "main", "java", "com", "ocubea",
+               "server", "RtspServer.kt")
+    if not src.exists():
+        return False, "RtspServer.kt not found"
+    text = src.read_text()
+    if "const val AAC_AU_HEADER_BYTES = 4" not in text:
+        return False, "AAC_AU_HEADER_BYTES is not 4 (needs length + AU size)"
+    if "0x00, 0x10," not in text:
+        return False, "the 0x0010 AU-headers-length prefix is missing"
+    pump = text.split("private fun pumpAudio")[1] if "private fun pumpAudio" in text else ""
+    if "0x00, 0x10," not in pump:
+        return False, "the prefix is not in pumpAudio's written array"
+    return True, "AU-headers-length 0x0010 precedes the 16-bit AU size"
+
+
 def track_id_overrides_stem() -> tuple[bool, str]:
     """parseSdpUri must let an explicit trackID beat the filename stem.
 
@@ -251,6 +276,14 @@ def main() -> int:
         else:
             print(f"  BLAD: trackID vs stem - {why}")
             failures.append("trackID does not override the stem")
+
+        # 6. AAC-hbr needs the RFC 3640 AU-headers-length prefix on the wire.
+        ok, why = aac_au_headers_length_prefix()
+        if ok:
+            print(f"  ok: AAC AU-headers-length prefix ({why})")
+        else:
+            print(f"  BLAD: AAC AU-headers-length - {why}")
+            failures.append("AAC AU-headers-length prefix missing")
     finally:
         for proc in procs:
             proc.send_signal(signal.SIGTERM)
@@ -261,7 +294,7 @@ def main() -> int:
 
     print()
     if failures:
-        print(f"  BRAK: {len(failures)} z 5 spraw")
+        print(f"  BRAK: {len(failures)} z 6 spraw")
         for f in failures:
             print("   -", f)
         return 1
