@@ -162,6 +162,7 @@ a:focus-visible,
 
 .tilebtn {
   min-width: 0;
+  min-height: 58px;
   overflow-wrap: anywhere;
 }
 
@@ -799,6 +800,16 @@ button.big.danger:disabled {
   padding: 5px 6px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  /* Spinners are not a way to change a camera setting: one click jumps a
+     JPEG quality by one, and the arrows sit inside the field the user is
+     typing into. The keyboard and the slider are the two inputs. */
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.row input[type='number'].num::-webkit-inner-spin-button,
+.row input[type='number'].num::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 /* Optics: sliders and selects on one side, the icon tiles on the other.
  *
@@ -831,7 +842,7 @@ section.split .col-tiles {
   grid-column: 2;
   grid-row: 2;
   display: grid;
-  grid-template-columns: repeat(3, minmax(84px, max-content));
+  grid-template-columns: repeat(3, minmax(104px, max-content));
   gap: 8px;
 }
 /* Second control column: resolution and orientation continue under the first,
@@ -1036,14 +1047,16 @@ select.ctl {
   padding: 0 8px;
   font-size: 13px;
   border-radius: 8px;
-  /* Centred text. A select's own padding is asymmetric on Android -- the arrow
-     is drawn inside the box on the right -- so the option text sits visibly
-     left of centre even when the box itself measures correct. `padding-inline`
-     equalises the space the arrow takes, and `text-align` with
-     `text-align-last` centres what remains, which is the only pair that centres
-     a closed select rather than just its options. The user read the off-centre
-     text as an unaligned dropdown. */
-  padding-inline: 26px;
+  /* Android draws its own chevron INSIDE the value box and gives it more room
+     on the right than the text gets on the left. Symmetric padding then still
+     reads off-centre. Remove the native arrow and draw one at a fixed offset,
+     so the value has equal space on both sides. */
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238A94A6' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  padding-inline: 24px;
   text-align: center;
   text-align-last: center;
 }
@@ -1467,7 +1480,7 @@ footer {
    * THE CHECK THAT MATTERS: count distinct x and y positions. `rows x cols` from
    * bounding boxes, not tile widths. A one-column stack of correctly-sized tiles
    * passes every width assertion. */
-  grid-template-columns: repeat(3, minmax(84px, max-content));
+  grid-template-columns: repeat(3, minmax(104px, max-content));
   justify-content: start;
   gap: 6px;
 }
@@ -1517,9 +1530,12 @@ footer {
   gap: 2px;
   text-align: center;
 }
+/* Optics tiles were 84x48 with a 20px icon and an 11px caption, which read
+   as four cramped squares. Wider cards and a taller box give the icon room
+   above its label instead of squeezing both into one line. */
 .tilebtn svg {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   flex: none;
   stroke: currentColor;
   fill: none;
@@ -2235,8 +2251,7 @@ section.split .col-tiles {
 select.ctl,
 .row select.ctl {
   height: 36px;
-  padding-top: 9px;
-  padding-bottom: 0;
+  padding-block: 9px;
   line-height: normal;
 }
 
