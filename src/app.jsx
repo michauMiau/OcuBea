@@ -1128,7 +1128,7 @@ function App() {
                 on=${!!s.torch}
                 label=${t('torch')}
                 onChange=${(v) => act(setSetting, 'torch', v ? 'on' : 'off', poll)}
-                icon="M9 3h6l1 4v3l3 3v2H5v-2l3-3V7zM9 15v6M15 15v6M9 18h6"
+                icon="M9 2h6v3l3 4v4H6V9l3-4V2zM8 13h8v2H8zM10 15h4v7h-4z"
               />
               <${Tile}
                 id="bFocus"
@@ -1136,7 +1136,7 @@ function App() {
                 label=${t('autofocus')}
                 onChange=${() => act(focus, 0.5, 0.5)}
                 momentary=${true}
-                icon="M12 18v-3M12 6V3M6 12H3M21 12h-3M7 7l1.8-1.8M15.2 7l1.8 1.8M7 17l1.8 1.8M15.2 17l1.8 1.8"
+                icon="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M12 10v4M10 12h4"
               />
               <${Tile}
                 id="bFocusLock"
