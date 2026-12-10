@@ -73,6 +73,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnToggle: Button
     private lateinit var tvStatus: TextView
     private lateinit var tvUrl: TextView
+    private var quickPanel: View? = null
     private lateinit var preview: LivePreviewView
 
     private val handler = Handler(Looper.getMainLooper())
@@ -115,6 +116,7 @@ class MainActivity : AppCompatActivity() {
         btnToggle = findViewById(R.id.btnToggleStream)
         tvStatus = findViewById(R.id.tvStatus)
         tvUrl = findViewById(R.id.tvUrl)
+        quickPanel = findViewById(R.id.quickPanel)
         preview = findViewById(R.id.livePreview)
 
         wireControls()
@@ -191,6 +193,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.btnScreenOff).setOnClickListener { screenOff() }
+
+        // Portrait-only navigation: landscape has no bottom bar and shows its
+        // controls in a permanent side column instead. Both ids are optional here,
+        // so rotation cannot dereference a view the other layout never inflated.
+        findViewById<View>(R.id.btnControls)?.setOnClickListener {
+            quickPanel?.let { panel ->
+                panel.visibility =
+                    if (panel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            }
+        }
+        findViewById<View>(R.id.btnLive)?.setOnClickListener {
+            quickPanel?.visibility = View.GONE
+        }
 
         findViewById<View>(R.id.btnSettings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))

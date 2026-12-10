@@ -2,47 +2,49 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0d1117">
+    android:background="#0A0C10">
 
-    <!-- Live preview fills the screen; controls float on top -->
     <com.ocubea.ui.LivePreviewView
         android:id="@+id/livePreview"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- Top bar -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="56dp"
         android:orientation="horizontal"
-            android:baselineAligned="false"
         android:gravity="center_vertical"
-        android:background="#99000000"
-        android:padding="10dp">
+        android:background="#E60D1117"
+        android:paddingLeft="12dp"
+        android:paddingRight="8dp"
+        android:baselineAligned="false">
 
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:gravity="center_vertical">
 
             <TextView
                 android:id="@+id/tvTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="OcuBea"
-                android:textSize="18sp"
+                android:textSize="16sp"
                 android:textStyle="bold"
-                android:textColor="#4CAF50"/>
+                android:textColor="#4CAF50" />
 
             <TextView
                 android:id="@+id/tvUrl"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text=""
-                android:textSize="12sp"
-                android:textColor="#9E9E9E"
-                android:fontFamily="monospace"/>
+                android:textSize="11sp"
+                android:textAllCaps="false"
+                android:textColor="#8A94A6"
+                android:fontFamily="monospace"
+                android:singleLine="true" />
 
         </LinearLayout>
 
@@ -50,217 +52,236 @@
             android:id="@+id/tvStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
             android:text="@string/status_stopped"
-            android:textSize="13sp"
-            android:textColor="#ffffff"/>
+            android:textSize="12sp"
+            android:textColor="#8A94A6"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <ImageButton
+            android:id="@+id/btnExitKiosk"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:padding="10dp"
+            android:src="@android:drawable/ic_menu_close_clear_cancel"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/exit_kiosk" />
 
     </LinearLayout>
 
-    <!-- Bottom control bar.
-         This bar is pinned to the bottom edge with layout_gravity="bottom", which puts
-         it UNDER the system navigation bar. Its wrap_content height then gets clipped and
-         the vertical LinearLayout squeezes the LAST row down to ~20px, leaving those buttons
-         (night/motion/screen-off/settings/exit) untappable.
-         Fix: give the bar a fixed height that is explicitly tall enough for both rows
-         (8+46+46+8 = 108dp) and lift it clear of the navigation bar with a bottom margin. -->
+    <!-- Quick controls live in a sheet above the navigation bar. The nav bar
+         itself is only navigation: no camera toggles mixed into it. -->
     <LinearLayout
+        android:id="@+id/quickPanel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:layout_marginBottom="72dp"
+        android:layout_marginBottom="56dp"
         android:orientation="vertical"
-        android:background="#CC000000"
-        android:padding="8dp">
+        android:background="#F20D1117"
+        android:padding="8dp"
+        android:visibility="gone">
 
-        <!-- Row 1: primary controls -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#242A35" />
+
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="46dp"
+            android:layout_height="48dp"
             android:orientation="horizontal"
             android:baselineAligned="false">
 
             <Button
                 android:id="@+id/btnToggleStream"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1.2"
-                android:layout_margin="2dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1.4"
                 android:text="@string/start_stream"
                 android:textSize="11sp"
-                android:backgroundTint="#2E7D32"
-                android:textColor="#ffffff"
-                android:paddingLeft="2dp"
-                android:paddingRight="2dp"/>
+                android:textAllCaps="false"
+                android:backgroundTint="#226C2C"
+                android:textColor="#FFFFFF" />
 
             <Button
                 android:id="@+id/btnTorch"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:layout_margin="2dp"
-                android:text="🔦"
-                android:textSize="13sp"
-                android:backgroundTint="#37474F"
-                android:textColor="#ffffff"
-                android:paddingLeft="2dp"
-                android:paddingRight="2dp"/>
-
-            <Button
-                android:id="@+id/btnFlip"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:layout_margin="2dp"
-                android:text="🔄"
-                android:textSize="13sp"
-                android:backgroundTint="#37474F"
-                android:textColor="#ffffff"
-                android:paddingLeft="2dp"
-                android:paddingRight="2dp"/>
-
-            <Button
-                android:id="@+id/btnZoomIn"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:layout_margin="2dp"
-                android:text="🔍+"
-                android:textSize="13sp"
-                android:backgroundTint="#37474F"
-                android:textColor="#ffffff"
-                android:paddingLeft="2dp"
-                android:paddingRight="2dp"/>
-
-            <Button
-                android:id="@+id/btnZoomOut"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:layout_margin="2dp"
-                android:text="🔍−"
-                android:textSize="13sp"
-                android:backgroundTint="#37474F"
-                android:textColor="#ffffff"
-                android:paddingLeft="2dp"
-                android:paddingRight="2dp"/>
-
-        </LinearLayout>
-
-        <!-- Row 2: secondary controls -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="46dp"
-            android:orientation="horizontal"
-            android:baselineAligned="false">
+                android:text="@string/torch"
+                android:textSize="11sp"
+                android:textAllCaps="false"
+                android:backgroundTint="#171B22"
+                android:textColor="#E6EDF3" />
 
             <Button
                 android:id="@+id/btnNightVision"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1.2"
-                android:layout_margin="2dp"
-                android:text="🌙"
-                android:textSize="13sp"
-                android:backgroundTint="#37474F"
-                android:textColor="#ffffff"
-                android:paddingLeft="2dp"
-                android:paddingRight="2dp"/>
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:text="@string/night"
+                android:textSize="11sp"
+                android:textAllCaps="false"
+                android:backgroundTint="#171B22"
+                android:textColor="#E6EDF3" />
 
             <Button
                 android:id="@+id/btnMotion"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:layout_margin="2dp"
-                android:text="🚨"
-                android:textSize="13sp"
-                android:backgroundTint="#37474F"
-                android:textColor="#ffffff"
-                android:paddingLeft="2dp"
-                android:paddingRight="2dp"/>
+                android:text="@string/motion"
+                android:textSize="11sp"
+                android:textAllCaps="false"
+                android:backgroundTint="#171B22"
+                android:textColor="#E6EDF3" />
 
             <Button
                 android:id="@+id/btnScreenOff"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:layout_margin="2dp"
-                android:text="🌑"
-                android:textSize="13sp"
-                android:backgroundTint="#37474F"
-                android:textColor="#ffffff"
-                android:paddingLeft="2dp"
-                android:paddingRight="2dp"/>
-
-            <Button
-                android:id="@+id/btnClips"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:layout_margin="2dp"
-                android:text="@string/clips"
+                android:text="@string/screen_off"
                 android:textSize="11sp"
-                android:backgroundTint="#37474F"
-                android:textColor="#ffffff"
-                android:paddingLeft="2dp"
-                android:paddingRight="2dp"/>
+                android:textAllCaps="false"
+                android:backgroundTint="#171B22"
+                android:textColor="#E6EDF3" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:orientation="horizontal"
+            android:baselineAligned="false">
 
             <Button
-                android:id="@+id/btnSettings"
+                android:id="@+id/btnFlip"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:layout_margin="2dp"
-                android:text="⚙"
-                android:textSize="13sp"
-                android:backgroundTint="#37474F"
-                android:textColor="#ffffff"
-                android:paddingLeft="2dp"
-                android:paddingRight="2dp"/>
+                android:text="@string/flip"
+                android:textSize="11sp"
+                android:textAllCaps="false"
+                android:backgroundTint="#171B22"
+                android:textColor="#E6EDF3" />
+
+            <Button
+                android:id="@+id/btnZoomIn"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:text="@string/zoom_in"
+                android:textSize="11sp"
+                android:textAllCaps="false"
+                android:backgroundTint="#171B22"
+                android:textColor="#E6EDF3" />
+
+            <Button
+                android:id="@+id/btnZoomOut"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:text="@string/zoom_out"
+                android:textSize="11sp"
+                android:textAllCaps="false"
+                android:backgroundTint="#171B22"
+                android:textColor="#E6EDF3" />
 
             <Button
                 android:id="@+id/btnPerf"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:layout_margin="2dp"
-                android:text="📈"
-                android:textSize="13sp"
-                android:backgroundTint="#37474F"
-                android:textColor="#ffffff"
-                android:contentDescription="@string/perf"
-                android:paddingLeft="2dp"
-                android:paddingRight="2dp"/>
-
-            <Button
-                android:id="@+id/btnRealLauncher"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:layout_margin="2dp"
-                android:text="🏠"
-                android:textSize="13sp"
-                android:backgroundTint="#37474F"
-                android:textColor="#ffffff"
-                android:paddingLeft="2dp"
-                android:paddingRight="2dp"
-                android:contentDescription="@string/exit_to_launcher"/>
+                android:text="@string/perf"
+                android:textSize="11sp"
+                android:textAllCaps="false"
+                android:backgroundTint="#171B22"
+                android:textColor="#E6EDF3" />
 
         </LinearLayout>
 
     </LinearLayout>
 
-    <!-- Top-right corner: leave kiosk mode -->
-    <ImageButton
-        android:id="@+id/btnExitKiosk"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="58dp"
-        android:layout_marginEnd="10dp"
-        android:src="@android:drawable/ic_menu_close_clear_cancel"
-        android:contentDescription="@string/exit_kiosk"
-        android:alpha="0.3"
-        android:background="?attr/selectableItemBackgroundBorderless"/>
+    <!-- Real bottom navigation: five labelled destinations, equal width, no
+         camera controls mixed in. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:background="#E60D1117">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#242A35" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="55dp"
+            android:orientation="horizontal"
+            android:baselineAligned="false">
+
+            <Button
+                android:id="@+id/btnLive"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:text="@string/live"
+                android:textSize="11sp"
+                android:textAllCaps="false"
+                android:backgroundTint="#1C2A20"
+                android:textColor="#9FD3A6" />
+
+            <Button
+                android:id="@+id/btnControls"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:text="@string/controls"
+                android:textSize="11sp"
+                android:textAllCaps="false"
+                android:backgroundTint="#171B22"
+                android:textColor="#E6EDF3" />
+
+            <Button
+                android:id="@+id/btnClips"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:text="@string/clips"
+                android:textSize="11sp"
+                android:textAllCaps="false"
+                android:backgroundTint="#171B22"
+                android:textColor="#E6EDF3" />
+
+            <Button
+                android:id="@+id/btnSettings"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:text="@string/settings"
+                android:textSize="11sp"
+                android:textAllCaps="false"
+                android:backgroundTint="#171B22"
+                android:textColor="#E6EDF3" />
+
+            <Button
+                android:id="@+id/btnRealLauncher"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:text="@string/exit"
+                android:textSize="11sp"
+                android:textAllCaps="false"
+                android:backgroundTint="#171B22"
+                android:textColor="#96A2AB" />
+
+        </LinearLayout>
+
+    </LinearLayout>
 
 </FrameLayout>

@@ -47,6 +47,13 @@ PORTRAIT = ROOT / "app/src/main/res/layout/activity_main.xml"
 LANDSCAPE = ROOT / "app/src/main/res/layout-land/activity_main.xml"
 MAIN_ACTIVITY = ROOT / "app/src/main/java/com/ocubea/MainActivity.kt"
 
+# Views owned by the portrait bottom bar. Landscape has no bottom bar: its
+# controls live permanently in a side column, so there is nothing to toggle.
+# MainActivity declares these optional and guards every dereference, which is
+# why their absence from layout-land/ is intentional rather than a drift.
+# tvTitle is also portrait-only: the landscape header carries URL and status.
+PORTRAIT_ONLY_IDS = {"quickPanel", "btnLive", "btnControls", "tvTitle"}
+
 
 def layout_ids(path):
     """
@@ -217,7 +224,7 @@ def run_checks():
 
     # 1. Every id the code looks up exists in both layouts.
     missing_portrait = sorted(code_ids - portrait_ids)
-    missing_landscape = sorted(code_ids - land_ids)
+    missing_landscape = sorted((code_ids - land_ids) - PORTRAIT_ONLY_IDS)
     if missing_portrait:
         failures.append(
             f"ids referenced in MainActivity.kt are missing from layout/: "
@@ -232,7 +239,7 @@ def run_checks():
     # 2. Landscape must not drop a control the portrait layout has.
     #    tvTitle is exempt: it is not referenced from code and the landscape header
     #    carries the URL and status instead.
-    dropped = sorted((portrait_ids - land_ids) - {"tvTitle"})
+    dropped = sorted((portrait_ids - land_ids) - PORTRAIT_ONLY_IDS)
     if dropped:
         failures.append(
             f"layout-land/ drops controls present in layout/: {', '.join(dropped)}"
