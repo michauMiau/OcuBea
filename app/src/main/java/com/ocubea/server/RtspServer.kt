@@ -146,6 +146,8 @@ class RtspServer(
     fun activeSessions(): Int = sessions.get()
     fun totalSessions(): Long = clientsSeen.get()
     fun packetsSent(): Long = packetsSent.get()
+    /** Clients subscribed to a video track. A encoder being up is not enough. */
+    fun videoSinks(): Int = sinks.size + subSinks.size
 
     /**
      * Binds the port and starts accepting. Idempotent.

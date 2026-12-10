@@ -1777,7 +1777,7 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
             """"sessions":${rtspServer.activeSessions()},""" +
             """"clients_total":${rtspServer.totalSessions()},""" +
             """"packets":${rtspServer.packetsSent()},""" +
-            """"video":${if (cameraManager.rtspVideoAvailable) "true" else "false"},""" +
+            """"video":${if (rtspServer.videoSinks() > 0) "true" else "false"},""" +
             """"audio":${config.audioEnabled},""" +
             // The URL reports the port that WOULD be bound, not 0. Measured after
             // the RTSP work: with RTSP off, status.json said
