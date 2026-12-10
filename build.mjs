@@ -8,7 +8,7 @@
 //
 //   node build.mjs          build once
 //   node build.mjs --watch  rebuild on change
-import { build, context } from 'esbuild';
+import { build, context, transform } from 'esbuild';
 import { readFileSync, writeFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +32,9 @@ const shell = (css, js, v) => `<!DOCTYPE html>
 <meta name="ocubea-build" content="${v}">
 <title>OcuBea</title>
 <link rel="icon" type="image/png" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <!-- No query string on the icon, deliberately. A build-id query here means a
      browser treats every build as a brand new URL, so the favicon can never be
      served from cache and the entry grows one dead URL per build. Changing the
@@ -67,7 +70,10 @@ const options = {
 
 async function emit(result) {
   const js = result.outputFiles[0].text;
-  const css = readFileSync(cssFile, 'utf8');
+  const { code: css } = await transform(readFileSync(cssFile, 'utf8'), {
+    loader: 'css',
+    minify: true,
+  });
   writeFileSync(outFile, shell(css, js, buildId(css, js)));
   const kb = (statSync(outFile).size / 1024).toFixed(1);
   console.log(`index.html  ${kb} kB  (js ${(js.length / 1024).toFixed(1)} kB)`);
@@ -82,12 +88,10 @@ if (process.argv.includes('--watch')) {
   watchFs(cssFile, () => {
     clearTimeout(cssTimer);
     cssTimer = setTimeout(async () => {
-      const js = (await ctx.rebuild()).outputFiles[0].text;
-      const c2 = readFileSync(cssFile, 'utf8');
-      writeFileSync(outFile, shell(c2, js, buildId(c2, js)));
+      await emit(await ctx.rebuild());
     }, 60);
   });
   console.log('watching src/ …');
 } else {
-  emit(await build(options));
+  await emit(await build(options));
 }

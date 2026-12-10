@@ -32,6 +32,8 @@ const SAME_ON_PURPOSE = {
   bitrate: 'standard term in the settings next to it',
   lbl_port: 'sits next to a number field',
   fps: 'unit',
+  zoom_in: 'short camera control label',
+  zoom_out: 'short camera control label',
   addr_web_ui: 'label for a value that is a URL',
   addr_audio: 'label for a value that is a URL',
   addr_web_ui_value: 'the value itself is a URL',
