@@ -44,6 +44,16 @@
     <string name="no_launcher_found">Nie znaleziono innego launchera</string>
     <string name="exit_kiosk">Wyjdź z trybu kiosku</string>
     <string name="exit_to_launcher">Wyjdź do launchera</string>
+    <string name="torch">Latarka</string>
+    <string name="night">Noc</string>
+    <string name="motion">Ruch</string>
+    <string name="screen_off">Przygasz</string>
+    <string name="flip">Obrót</string>
+    <string name="zoom_in">Zoom +</string>
+    <string name="zoom_out">Zoom −</string>
+    <string name="live">Na żywo</string>
+    <string name="controls">Sterowanie</string>
+    <string name="exit">Wyjdź</string>
 
     <!-- SettingsActivity -->
     <string name="settings">Ustawienia</string>

@@ -86,7 +86,11 @@ class MotionDetector(
         ) {
             sample *= 2
         }
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.RGB_565
+            inScaled = false
+        }
         return runCatching { BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opts) }
             .getOrNull()
     }

@@ -18,6 +18,8 @@ import com.ocubea.security.ClipStorage
 import com.ocubea.security.MotionDetector
 import com.ocubea.security.MotionRecorder
 import com.ocubea.security.MotionTonePlayer
+import com.ocubea.security.OverheatProtection
+import com.ocubea.sensors.DeviceSensors
 import com.ocubea.server.StreamServer
 import java.net.NetworkInterface
 import java.util.concurrent.CopyOnWriteArrayList
@@ -36,6 +38,7 @@ class StreamService : LifecycleService() {
     companion object {
         const val CHANNEL_ID = "ocubea_stream"
         const val NOTIFICATION_ID = 1
+        private const val MAX_PORT_FALLBACKS = 10
         const val ACTION_STOP = "com.ocubea.STOP_STREAM"
         const val ACTION_START_CAMERA = "com.ocubea.START_CAMERA"
         const val ACTION_RESTART_CAMERA = "com.ocubea.RESTART_CAMERA"
@@ -61,6 +64,9 @@ class StreamService : LifecycleService() {
      * WebUI has to be able to reach /status.json to learn the stream stopped.
      */
     private val cameraRunning = AtomicBoolean(false)
+    private val pausedForOverheat = AtomicBoolean(false)
+    private val overheatProtection = OverheatProtection()
+    private val deviceSensors by lazy { DeviceSensors(applicationContext) }
 
     private var wakeLock: PowerManager.WakeLock? = null
     private val watchdog = Executors.newSingleThreadScheduledExecutor { r ->
@@ -160,6 +166,7 @@ class StreamService : LifecycleService() {
      * would drop every other connected client for no reason.
      */
     private fun startCamera() {
+        if (pausedForOverheat.get()) return
         if (!cameraRunning.compareAndSet(false, true)) return
         try {
             cameraManager.onFrameCaptured = { jpeg, _ -> onCameraFrame(jpeg) }
@@ -181,10 +188,12 @@ class StreamService : LifecycleService() {
         acquireWakeLock()
 
         val port = config.port
-        streamServer = StreamServer(
-            applicationContext, cameraManager, motionDetector, motionRecorder,
-            onvifDiscovery, config, port
-        )
+        val boundPort = try {
+            startStreamServer(port)
+        } catch (e: Exception) {
+            reportError("Server failed to bind ports $port-${port + MAX_PORT_FALLBACKS}: ${e.message}")
+            null
+        }
 
         // Security pipeline: every frame → motion detector → recorder
         if (config.securityEnabled) {
@@ -214,15 +223,10 @@ class StreamService : LifecycleService() {
         cameraRunning.set(true)
         cameraManager.start { msg -> reportError(msg) }
 
-        try {
-            streamServer?.start()
-        } catch (e: Exception) {
-            reportError("Server failed to bind port $port: ${e.message}")
-        }
-
         onvifDiscovery.setLocalIp(localIpAddress())
-        onvifDiscovery.httpPort = port
+        onvifDiscovery.httpPort = boundPort ?: port
         onvifDiscovery.deviceName = config.deviceName
+        onvifDiscovery.scheme = if (config.tlsEnabled) "https" else "http"
         onvifDiscovery.start()
 
         // Restore RTSP when the user asked for it and this is a restart.
@@ -239,7 +243,31 @@ class StreamService : LifecycleService() {
         }
 
         startWatchdog()
-        updateNotification(getString(R.string.streaming_started, port))
+        updateNotification(getString(R.string.streaming_started, boundPort ?: port))
+    }
+
+    private fun startStreamServer(preferredPort: Int): Int {
+        val lastPort = (preferredPort + MAX_PORT_FALLBACKS).coerceAtMost(65535)
+        var lastFailure: java.net.BindException? = null
+        for (port in preferredPort..lastPort) {
+            val server = StreamServer(
+                applicationContext, cameraManager, motionDetector, motionRecorder,
+                onvifDiscovery, config, port
+            )
+            try {
+                server.applyOptionalTls()
+                server.start()
+                streamServer = server
+                return server.listeningPort
+            } catch (e: java.net.BindException) {
+                lastFailure = e
+                server.stop()
+            } catch (e: Exception) {
+                server.stop()
+                throw e
+            }
+        }
+        throw java.io.IOException("No free port in $preferredPort-$lastPort", lastFailure)
     }
 
     private fun onCameraFrame(jpeg: ByteArray) {
@@ -387,6 +415,7 @@ class StreamService : LifecycleService() {
                 try { Thread.sleep(15_000) } catch (_: InterruptedException) { return@execute }
                 if (!started.get()) return@execute
                 val now = System.currentTimeMillis()
+                syncOverheatPause()
                 // No frames for 30s while we think we are streaming → rebind camera
                 if (cameraManager.isStreaming && !cameraManager.isRetryPending &&
                     lastFrameAt > 0 && now - lastFrameAt > 30_000) {
@@ -399,12 +428,29 @@ class StreamService : LifecycleService() {
     }
 
     /** Rebind the camera without tearing down the HTTP server. */
+    private fun syncOverheatPause() {
+        val wasPaused = pausedForOverheat.get()
+        val paused = overheatProtection.update(deviceSensors.batteryTemperatureC(), config.overheatPauseC)
+        if (paused == wasPaused) return
+        pausedForOverheat.set(paused)
+        streamServer?.setStreamingPaused(paused)
+        if (paused) {
+            stopCameraOnly()
+            streamServer?.setStreamingPaused(true)
+            reportError("Paused streaming: battery temperature too high")
+        } else {
+            startCamera()
+            streamServer?.setStreamingPaused(false)
+            reportError("Resumed streaming: battery temperature cooled down")
+        }
+    }
+
     private fun restartCamera() {
         // The watchdog must not resurrect a camera the user deliberately
         // stopped: cameraRunning is false exactly when the camera is meant off,
         // and this method bypassed the flag entirely, so a Stop followed by a
         // 30 s gap would silently turn the camera back on.
-        if (!cameraRunning.get()) return
+        if (!cameraRunning.get() || pausedForOverheat.get()) return
         try {
             cameraManager.stop()
             cameraManager.start { msg -> reportError(msg) }

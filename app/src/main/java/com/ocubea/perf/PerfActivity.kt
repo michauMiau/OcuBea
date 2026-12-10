@@ -114,7 +114,7 @@ class PerfActivity : AppCompatActivity() {
                 snaps.entries.sortedByDescending { it.value.p95Nanos }.forEach { (name, s) ->
                     sb.append(
                         row(
-                            name, width, s.totalSamples,
+                            name, width, s.totalSamples, s.window, s.meanMillis,
                             s.p50Millis, s.p95Millis, s.p99Millis, s.maxMillis,
                             s.truncated,
                         )
@@ -161,6 +161,8 @@ class PerfActivity : AppCompatActivity() {
         name: String,
         width: Int,
         count: Long,
+        window: Int,
+        mean: Double,
         p50: Double,
         p95: Double,
         p99: Double,
@@ -168,9 +170,11 @@ class PerfActivity : AppCompatActivity() {
         truncated: Boolean,
     ): String = String.format(
         Locale.ROOT,
-        "%-${width}s %8d %8s %8s %8s %9s%s%n",
+        "%-${width}s %8d %8d %8s %8s %8s %8s %9s%s%n",
         name,
         count,
+        window,
+        millis(mean),
         millis(p50),
         millis(p95),
         millis(p99),
@@ -180,8 +184,8 @@ class PerfActivity : AppCompatActivity() {
 
     private fun header(width: Int): String = String.format(
         Locale.ROOT,
-        "%-${width}s %8s %8s %8s %8s %9s%n",
-        "span", "n", "p50", "p95", "p99", "max",
+        "%-${width}s %8s %8s %8s %8s %8s %8s %9s%n",
+        "span", "n", "window", "avg", "p50", "p95", "p99", "max",
     )
 
     /** Three decimals as a string, formatted without the default locale. */
