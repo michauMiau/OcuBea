@@ -423,9 +423,10 @@ class CameraManager(
         rtspSubEncoder = null
     }
 
-    /** True when there is an encoder producing access units to tap. */
+    /** True when an encoder is producing access units for an RTSP tap. */
     val rtspVideoAvailable: Boolean
-        get() = rtspFrameTap != null && hlsSession?.isEncoding == true
+        get() = rtspFrameTap != null &&
+            ((hlsSession?.isEncoding == true) || (rtspSubEncoder?.isRunning == true))
 
     @Volatile private var hlsLastError = "none"
 
