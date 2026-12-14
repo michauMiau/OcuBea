@@ -14,7 +14,9 @@ import java.io.ByteArrayOutputStream
  * conversion the JPEG encoder immediately reverses.
  */
 object YuvJpegEncoder {
-    private val threadNv21: ThreadLocal<ByteArray> = ThreadLocal.withInitial { ByteArray(0) }
+    private val threadNv21 = object : ThreadLocal<ByteArray>() {
+        override fun initialValue(): ByteArray = ByteArray(0)
+    }
 
     fun supports(image: ImageProxy, rotation: Int, effect: String, nightVision: Boolean, overlay: Boolean): Boolean =
         rotation == 0 && effect == "none" && !nightVision && !overlay &&

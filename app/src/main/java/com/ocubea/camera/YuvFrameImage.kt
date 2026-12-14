@@ -7,6 +7,7 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import android.media.Image
 import androidx.camera.core.ImageInfo
+import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.impl.TagBundle
 import androidx.camera.core.impl.utils.ExifData
@@ -16,6 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** YUV_420_888 buffers produced by the high-speed GL reader. */
 @SuppressLint("RestrictedApi")
+@OptIn(ExperimentalGetImage::class)
 class YuvFrameImage(
     private val frameWidth: Int,
     private val frameHeight: Int,
@@ -51,6 +53,9 @@ class YuvFrameImage(
     override fun getWidth(): Int = frameWidth
     override fun getPlanes(): Array<ImageProxy.PlaneProxy> = framePlanes
     override fun getImageInfo(): ImageInfo = info
+    @OptIn(ExperimentalGetImage::class)
+    @ExperimentalGetImage
+    @SuppressLint("UnsafeOptInUsageError")
     override fun getImage(): Image? = null
     override fun toBitmap(): Bitmap = ImageUtil.createBitmapFromImageProxy(this)
 

@@ -23,7 +23,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  * that writes Y, U and V into RGB channels. One readPixels call returns all
  * three planes, so no per-pixel arithmetic runs on the CPU.
  */
-@SuppressLint("NewApi")
 class HighSpeedFrameReader(
     private val width: Int,
     private val height: Int,
