@@ -132,8 +132,8 @@ class OcuBeaConfig(private val prefs: SharedPreferences) {
         set(v) = prefs.edit().putInt(KEY_RTSP_SUBSTREAM_BITRATE, v.coerceIn(50, 8_000)).apply()
 
     var rtspSubstreamFps: Int
-        get() = prefs.getInt(KEY_RTSP_SUBSTREAM_FPS, DEFAULT_RTSP_SUBSTREAM_FPS).coerceIn(1, 30)
-        set(v) = prefs.edit().putInt(KEY_RTSP_SUBSTREAM_FPS, v.coerceIn(1, 30)).apply()
+        get() = prefs.getInt(KEY_RTSP_SUBSTREAM_FPS, DEFAULT_RTSP_SUBSTREAM_FPS).coerceIn(1, 60)
+        set(v) = prefs.edit().putInt(KEY_RTSP_SUBSTREAM_FPS, v.coerceIn(1, 60)).apply()
 
     var overheatPauseC: Int
         get() = prefs.getInt(KEY_OVERHEAT_PAUSE_C, DEFAULT_OVERHEAT_PAUSE_C).coerceIn(0, 100)

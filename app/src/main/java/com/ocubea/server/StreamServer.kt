@@ -1191,7 +1191,7 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
             }
             "rtsp_substream_fps" -> {
                 val v = value.toIntOrNull()
-                if (v == null || v !in 1..30) badRequest("rtsp_substream_fps must be 1..30")
+                if (v == null || v !in 1..60) badRequest("rtsp_substream_fps must be 1..60")
                 else {
                     config.rtspSubstreamFps = v
                     ipWebcamOk()
