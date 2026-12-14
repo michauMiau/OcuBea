@@ -1627,20 +1627,39 @@ class CameraManager(
         // targetFps is the user's setting; effectiveFps() is that plus whatever
         // the governor has added on the way down the ladder. The ceiling is
         // unchanged, so a user who asked for 30 still gets 30.
-        val want = adaptive.effectiveFps(targetFps).coerceIn(5, 30)
+        // Ask for exactly what the user selected. The previous 30 cap turned a
+        // 60 fps setting into a silent 30 fps request, which made the UI claim
+        // a rate the camera was never told about. A device that cannot honour
+        // the range keeps its own rate, so asking costs nothing.
+        val want = adaptive.effectiveFps(targetFps).coerceIn(5, 60)
+        val advertised = try {
+            @Suppress("UNCHECKED_CAST")
+            val ranges = androidx.camera.camera2.interop.Camera2CameraInfo
+                .from(camera.cameraInfo)
+                .getCameraCharacteristic(
+                    android.hardware.camera2.CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES
+                ) as? Array<android.util.Range<Int>>
+            ranges?.map { it.lower to it.upper } ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val (lower, upper) = FpsRangePlan.choose(advertised, want)
         // Remembered so a later white-balance write can re-send this range instead
         // of clearing it. See pushOptions.
-        interopTargetFps = want
+        interopTargetFps = upper
         try {
             val options = androidx.camera.camera2.interop.CaptureRequestOptions.Builder()
                 .setCaptureRequestOption(
                     android.hardware.camera2.CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
-                    android.util.Range(want, want)
+                    android.util.Range(lower, upper)
                 )
                 .build()
             camera.cameraControl
                 .let { androidx.camera.camera2.interop.Camera2CameraControl.from(it) }
-                .setCaptureRequestOptions(options)
+                // add, not set: setCaptureRequestOptions clears every option
+                // already on the control, including the white balance and lock
+                // state re-applied at bind. Merging keeps them.
+                .addCaptureRequestOptions(options)
         } catch (_: Exception) {
             // UnsupportedOperationException on builds without the interop, or
             // IllegalArgumentException from a vendor camera that rejects the
