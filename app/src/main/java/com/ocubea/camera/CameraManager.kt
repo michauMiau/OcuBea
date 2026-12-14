@@ -59,6 +59,7 @@ class CameraManager(
 
     private var cameraProvider: ProcessCameraProvider? = null
     private var cameraRef: androidx.camera.core.Camera? = null
+    private var highSpeedSession: HighSpeedCamera2Session? = null
     private var imageAnalysis: ImageAnalysis? = null
     private var cameraSelector: CameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
 
@@ -503,7 +504,9 @@ class CameraManager(
                     val provider = future.get()
                     cameraProvider = provider
                     applyConfigToFields()
-                    bindAnalysis(provider, owner, generation)
+                    if (!openHighSpeed(generation, onError)) {
+                        bindAnalysis(provider, owner, generation)
+                    }
                     // isStreaming is deliberately NOT set here. bindToLifecycle
                     // returns before the device is open, so setting it now is
                     // reporting a wish as a fact -- which is exactly what
@@ -761,6 +764,8 @@ class CameraManager(
         // observer would read this deliberate stop as a device failure and
         // queue a reopen.
         removeStateObserver()
+        highSpeedSession?.stop()
+        highSpeedSession = null
         try { imageAnalysis?.clearAnalyzer() } catch (_: Exception) {}
         imageAnalysis = null
         cameraRef = null
@@ -793,7 +798,7 @@ class CameraManager(
         val w = lastSrcW.takeIf { it > 0 } ?: 1280
         val h = lastSrcH.takeIf { it > 0 } ?: 720
         val session = com.ocubea.stream.HlsSession(
-            width = w, height = h, fps = targetFps.coerceIn(5, 30),
+            width = w, height = h, fps = targetFps.coerceIn(5, 60),
             // Configured in kbps rather than derived from the pixel count. The
             // old width*height*4 gave 8.3 Mbps at 1080p and a measured 59 MB per
             // recorded minute, which fills a phone in a couple of hours for a
@@ -1188,6 +1193,48 @@ class CameraManager(
             // Done here rather than downstream, so the motion detector and the
             // recorder measure the same orientation the viewer sees.
             val rotation = requestedRotationDegrees()
+            if (jpegNeeded && YuvJpegEncoder.supports(
+                    imageProxy, rotation, effect, nightVisionEnabled, overlay.enabled,
+                )
+            ) {
+                if (pendingEncodes >= MAX_PENDING_ENCODES) {
+                    droppedSaturated++
+                    arrival.recordSaturated()
+                    imageProxy.close()
+                    return
+                }
+                val quality = jpegQualityOverride.coerceIn(40, 100)
+                pendingEncodes++
+                try {
+                    encodePool.execute {
+                        try {
+                            val tj = if (Metrics.enabled) Metrics.timer(Metrics.JPEG) else null
+                            val tj0 = if (tj != null) tj.begin() else 0L
+                            val jpeg = YuvJpegEncoder.compress(imageProxy, quality)
+                            if (tj != null) tj.end(tj0)
+                            if (jpeg == null) {
+                                nullBitmaps++
+                                arrival.recordSkippedNoConsumer()
+                                return@execute
+                            }
+                            frameCounter++
+                            arrival.recordPublished()
+                            frameHub.publish(jpeg)
+                            onFrameCaptured?.invoke(jpeg, frameCounter)
+                        } catch (e: Exception) {
+                            pipelineErrors++
+                            lastPipelineError = "${e.javaClass.simpleName}: ${e.message}"
+                        } finally {
+                            imageProxy.close()
+                            pendingEncodes--
+                        }
+                    }
+                } catch (e: RejectedExecutionException) {
+                    pendingEncodes--
+                    imageProxy.close()
+                }
+                return
+            }
             val bitmap = if (jpegNeeded) {
                 val raw = imageProxy.toBitmap()
                 if (rotation == 0 || raw == null) raw else rotate(raw, rotation)
@@ -1742,9 +1789,87 @@ class CameraManager(
         rebindIfPossible()
     }
 
+    /**
+     * Opens a constrained high-speed session when the requested rate is above
+     * the normal AE ceiling. CameraX 1.3.0 cannot create that session type, so
+     * frames arrive from the high-speed GL reader into analyzeFrame.
+     * Returns false when the device advertises no usable configuration, which
+     * lets the caller fall back to the ordinary CameraX path.
+     */
+    private fun openHighSpeed(
+        generation: Int,
+        onError: (String) -> Unit = {},
+    ): Boolean {
+        if (targetFps <= 30) return false
+        val manager = context.getSystemService(android.content.Context.CAMERA_SERVICE)
+            as android.hardware.camera2.CameraManager
+        val id = manager.cameraIdList.firstOrNull { id ->
+            val facing = manager.getCameraCharacteristics(id)[
+                android.hardware.camera2.CameraCharacteristics.LENS_FACING
+            ]
+            facing == if (config.frontCamera)
+                android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT
+            else android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK
+        } ?: return false
+        val streamMap = manager.getCameraCharacteristics(id)[
+            android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP
+        ] ?: return false
+        val configs = streamMap.highSpeedVideoSizes.flatMap { size ->
+            streamMap.getHighSpeedVideoFpsRangesFor(size).map { range ->
+                HighSpeedConfig(size.width, size.height, range.lower, range.upper, 1)
+            }
+        }
+        val choice = HighSpeedPlan.choose(
+            configs,
+            currentTargetWidth,
+            currentTargetHeight,
+            targetFps,
+        ) ?: run {
+            Log.w("OcuBeaHighSpeed", "no high-speed config for ${currentTargetWidth}x${currentTargetHeight}@$targetFps")
+            return false
+        }
+        Log.i("OcuBeaHighSpeed", "opening ${choice.config} for target=$targetFps")
+        removeStateObserver()
+        imageAnalysis?.clearAnalyzer()
+        imageAnalysis = null
+        cameraRef = null
+        runCatching { cameraProvider?.unbindAll() }
+        adaptive.onRebind(SystemClock.elapsedRealtime())
+        resetFpsWindow()
+        highSpeedSession?.stop()
+        val session = HighSpeedCamera2Session(
+            context,
+            config.frontCamera,
+            choice,
+            ::analyzeFrame,
+            onOpened = {
+                if (generation == openGeneration.get() && wantStreaming) {
+                    retryDelayMs = 1_000L
+                    isStreaming = true
+                }
+            },
+            onError = { msg ->
+                if (generation == openGeneration.get() && wantStreaming) {
+                    isStreaming = false
+                    onCameraError?.invoke(msg)
+                    onError(msg)
+                    scheduleReopen(msg)
+                }
+            },
+        )
+        highSpeedSession = session
+        return session.start()
+    }
+
     /** Re-binds the camera if there is a live one to re-bind. */
     private fun rebindIfPossible() {
         val provider = cameraProvider ?: return
+        if (highSpeedSession != null || targetFps > 30) {
+            highSpeedSession?.stop()
+            highSpeedSession = null
+            val generation = openGeneration.get()
+            if (wantStreaming && openHighSpeed(generation) {}) return
+        }
         val owner = lifecycleOwner ?: return
         // The current generation, not a new one: this is the same camera
         // reopening, and bumping the counter would make every pending state
@@ -2382,7 +2507,7 @@ class CameraManager(
          * and further behind, and the viewer would then be served increasingly
          * stale frames. Dropping at the door keeps latency flat instead.
          */
-        private const val MAX_PENDING_ENCODES = 3
+        private const val MAX_PENDING_ENCODES = 10
 
         /** Why a clip is being recorded: the user asked, or motion did. */
         const val REASON_ON_DEMAND = "ondemand"
