@@ -11,6 +11,7 @@ import android.util.Log
 import android.view.Surface
 import androidx.camera.core.ImageProxy
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
@@ -40,15 +41,18 @@ class HighSpeedFrameReader(
     private var context = EGL14.EGL_NO_CONTEXT
     private var eglSurface = EGL14.EGL_NO_SURFACE
     private var program = 0
-    private var framebuffer = 0
     private var externalTexture = 0
-    private val targetTextures = IntArray(1)
     private val chromaW = (width + 1) / 2
     private val chromaH = (height + 1) / 2
     private val freeBuffers = ConcurrentLinkedQueue<PlaneBuffers>().apply {
         repeat(10) { add(PlaneBuffers(width, height)) }
     }
     private val transform = FloatArray(16)
+    private val scratch = ByteBuffer.allocateDirect(width * height * 4)
+    private val rgbaRow = ByteArray(width * 4)
+    private val yRow = ByteArray(width)
+    private val uRow = ByteArray((width + 1) / 2)
+    private val vRow = ByteArray((width + 1) / 2)
 
     private class PlaneBuffers(width: Int, height: Int) {
         val cw = (width + 1) / 2
@@ -82,7 +86,6 @@ class HighSpeedFrameReader(
             surfaceTexture = st
             surface = Surface(st)
             program = createProgram()
-            createTarget()
             ready.countDown()
             while (running.get()) {
                 synchronized(lock) {
@@ -97,9 +100,8 @@ class HighSpeedFrameReader(
                 if (buffers == null) {
                     continue
                 }
-                renderPlane(0, width, height, buffers.y)
-                renderPlane(1, chromaW, chromaH, buffers.u)
-                renderPlane(2, chromaW, chromaH, buffers.v)
+                render()
+                extractPlanes(buffers)
                 val proxy = YuvFrameImage(
                     width, height, timestamp, buffers.y, buffers.u, buffers.v,
                     onClose = { freeBuffers.offer(buffers) },
@@ -167,17 +169,13 @@ class HighSpeedFrameReader(
             """#extension GL_OES_EGL_image_external : require
                precision mediump float;
                uniform samplerExternalOES uTexture;
-               uniform int uMode;
                varying vec2 vTexCoord;
                void main() {
                  vec3 c = texture2D(uTexture, vTexCoord).rgb;
                  float y = dot(c, vec3(0.257, 0.504, 0.098)) + 0.0625;
                  float u = dot(c, vec3(-0.148, -0.291, 0.439)) + 0.5;
                  float v = dot(c, vec3(0.439, -0.368, -0.071)) + 0.5;
-                 float selected = y;
-                 if (uMode == 1) selected = u;
-                 if (uMode == 2) selected = v;
-                 gl_FragColor = vec4(selected, selected, selected, 1.0);
+                 gl_FragColor = vec4(y, u, v, 1.0);
                }""",
         )
         val p = GLES20.glCreateProgram()
@@ -202,51 +200,57 @@ class HighSpeedFrameReader(
         return shader
     }
 
-    private fun createTarget() {
-        GLES20.glGenTextures(1, targetTextures, 0)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, targetTextures[0])
-        GLES20.glTexImage2D(
-            GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, width, height, 0,
-            GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null,
-        )
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST)
-        val buffers = IntArray(1)
-        GLES20.glGenFramebuffers(1, buffers, 0)
-        framebuffer = buffers[0]
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, framebuffer)
-        GLES20.glFramebufferTexture2D(
-            GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0,
-            GLES20.GL_TEXTURE_2D, targetTextures[0], 0,
-        )
-        check(GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) == GLES20.GL_FRAMEBUFFER_COMPLETE) {
-            "framebuffer incomplete"
-        }
+    private fun render() {
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
-    }
-
-    private fun renderPlane(mode: Int, planeW: Int, planeH: Int, out: ByteBuffer) {
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, framebuffer)
-        GLES20.glViewport(0, 0, planeW, planeH)
+        GLES20.glViewport(0, 0, width, height)
         GLES20.glUseProgram(program)
         val pos = GLES20.glGetAttribLocation(program, "aPosition")
         val tex = GLES20.glGetAttribLocation(program, "aTexCoord")
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uTransform"), 1, false, transform, 0)
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uMode"), mode)
-        GLES20.glVertexAttribPointer(pos, 2, GLES20.GL_FLOAT, false, 0, QUAD_POS)
-        GLES20.glEnableVertexAttribArray(pos)
-        GLES20.glVertexAttribPointer(tex, 2, GLES20.GL_FLOAT, false, 0, QUAD_TEX)
-        GLES20.glEnableVertexAttribArray(tex)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GL_TEXTURE_EXTERNAL_OES, externalTexture)
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uTexture"), 0)
+        val transformLoc = GLES20.glGetUniformLocation(program, "uTransform")
+        if (transformLoc >= 0) GLES20.glUniformMatrix4fv(transformLoc, 1, false, transform, 0)
+        if (pos >= 0) {
+            GLES20.glVertexAttribPointer(pos, 2, GLES20.GL_FLOAT, false, 0, QUAD_POS)
+            GLES20.glEnableVertexAttribArray(pos)
+        }
+        if (tex >= 0) {
+            GLES20.glVertexAttribPointer(tex, 2, GLES20.GL_FLOAT, false, 0, QUAD_TEX)
+            GLES20.glEnableVertexAttribArray(tex)
+        }
+        val textureLoc = GLES20.glGetUniformLocation(program, "uTexture")
+        if (textureLoc >= 0) {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GL_TEXTURE_EXTERNAL_OES, externalTexture)
+            GLES20.glUniform1i(textureLoc, 0)
+        }
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-        out.clear()
+    }
+
+    private fun extractPlanes(buffers: PlaneBuffers) {
+        scratch.position(0)
         GLES20.glReadPixels(
-            0, 0, planeW, planeH, GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, out,
+            0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, scratch,
         )
-        out.limit(planeW * planeH)
-        out.position(0)
+        buffers.y.clear()
+        buffers.u.clear()
+        buffers.v.clear()
+        for (row in 0 until height) {
+            scratch.position((height - 1 - row) * width * 4)
+            scratch.get(rgbaRow, 0, width * 4)
+            for (col in 0 until width) yRow[col] = rgbaRow[col * 4]
+            buffers.y.put(yRow)
+        }
+        for (row in 0 until chromaH) {
+            scratch.position((height - 1 - row * 2) * width * 4)
+            scratch.get(rgbaRow, 0, width * 4)
+            for (col in 0 until chromaW) {
+                val index = col * 8
+                uRow[col] = rgbaRow[index + 1]
+                vRow[col] = rgbaRow[index + 2]
+            }
+            buffers.u.put(uRow)
+            buffers.v.put(vRow)
+        }
+        buffers.y.flip(); buffers.u.flip(); buffers.v.flip()
     }
 
     private fun releaseGl() {
@@ -254,8 +258,6 @@ class HighSpeedFrameReader(
             EGL14.eglMakeCurrent(
                 display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT,
             )
-            if (framebuffer != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(framebuffer), 0)
-            GLES20.glDeleteTextures(1, targetTextures, 0)
             if (externalTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(externalTexture), 0)
             if (program != 0) GLES20.glDeleteProgram(program)
             if (eglSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, eglSurface)
@@ -273,10 +275,12 @@ class HighSpeedFrameReader(
         private const val TAG = "OcuBeaHighSpeedGL"
         private const val GL_TEXTURE_EXTERNAL_OES = 0x8D65
         private val QUAD_POS = ByteBuffer.allocateDirect(32)
+            .order(ByteOrder.nativeOrder())
             .putFloat(-1f).putFloat(-1f).putFloat(1f).putFloat(-1f)
             .putFloat(-1f).putFloat(1f).putFloat(1f).putFloat(1f)
             .also { it.flip() }.asFloatBuffer()
         private val QUAD_TEX = ByteBuffer.allocateDirect(32)
+            .order(ByteOrder.nativeOrder())
             .putFloat(0f).putFloat(0f).putFloat(1f).putFloat(0f)
             .putFloat(0f).putFloat(1f).putFloat(1f).putFloat(1f)
             .also { it.flip() }.asFloatBuffer()

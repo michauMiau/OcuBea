@@ -532,12 +532,13 @@ function StreamControls({ boxRef, codec, enabled, running }) {
   </div>`;
 }
 
-function Stream({ mode, running, lowLatency, audioCodec, audioEnabled }) {
+function Stream({ mode, running, lowLatency, audioCodec, audioEnabled, rtspUrl }) {
   const imgRef = useRef(null);
   const vidRef = useRef(null);
   const hlsRef = useRef(null);
   const boxRef = useRef(null);
   const [hlsError, setHlsError] = useState(null);
+  const [rtspCopied, setRtspCopied] = useState(false);
 
   // A demuxer that cannot parse our fMP4 init segment cannot be talked out of
   // it, so HLS will never produce a picture for this engine. Show MJPEG
@@ -710,6 +711,29 @@ function Stream({ mode, running, lowLatency, audioCodec, audioEnabled }) {
         autoplay
         style=${mode === 'hls' && !fellBack ? '' : 'display:none'}
       ></video>
+      ${mode === 'rtsp' &&
+      running &&
+      html`<div id="rtsp-panel" class="off">
+        <div class="off-title">${t('modeRtsp')}</div>
+        <div class="off-detail">${t('rtspHint')}</div>
+        <code id="rtsp-url">${rtspUrl || ''}</code>
+        <button
+          id="bRtspCopy"
+          class="small secondary"
+          onClick=${async () => {
+            if (!rtspUrl) return;
+            try {
+              await navigator.clipboard.writeText(rtspUrl);
+              setRtspCopied(true);
+              setTimeout(() => setRtspCopied(false), 1500);
+            } catch {
+              setRtspCopied(false);
+            }
+          }}
+        >
+          ${rtspCopied ? t('copied') : t('copy')}
+        </button>
+      </div>`}
       <${StreamControls}
         boxRef=${boxRef}
         codec=${audioCodec}
@@ -996,6 +1020,7 @@ function App() {
               lowLatency=${lowLatency}
               audioCodec=${audio.codec}
               audioEnabled=${!!audio.enabled}
+              rtspUrl=${(s.rtsp || {}).url || ''}
             />
             <${LiveAudio} codec=${audio.codec} enabled=${!!audio.enabled} running=${running} />
           </div>
@@ -1022,9 +1047,14 @@ function App() {
               <button
                 class="big secondary"
                 id="bMode"
-                onClick=${() => setModeBoth(mode === 'mjpeg' ? 'hls' : 'mjpeg')}
+                onClick=${() => {
+                  const modes = ['mjpeg', 'hls', 'rtsp'];
+                  const next = modes[(modes.indexOf(mode) + 1) % modes.length];
+                  setModeBoth(next);
+                }}
               >
-                ${t('mode')}: ${mode === 'mjpeg' ? 'MJPEG' : 'HLS'}
+                ${t('mode')}:
+                ${t(mode === 'mjpeg' ? 'modeMjpeg' : mode === 'hls' ? 'modeHls' : 'modeRtsp')}
               </button>
               <button
                 id="bLL"
