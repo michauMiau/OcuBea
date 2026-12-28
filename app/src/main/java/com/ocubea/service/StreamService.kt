@@ -290,11 +290,17 @@ class StreamService : LifecycleService() {
             // where the client asked for one notification.
             if (motion && !motionWasActive) motionTone?.onMotionEvent(System.currentTimeMillis())
             motionWasActive = motion
-            motionRecorder.onFrame(
-                jpeg,
-                isMotion = motion,
-                fps = cameraManager.frameHub.fps.coerceAtLeast(1)
-            )
+            // One recording engine for motion: when the H.264 clip is armed, the
+            // motion event is recorded there. The AVI recorder only receives
+            // frames for an explicit legacy arm (e.g. /startvideo), so a motion
+            // event no longer writes the same event twice in two formats.
+            if (!cameraManager.isClipArmed) {
+                motionRecorder.onFrame(
+                    jpeg,
+                    isMotion = motion,
+                    fps = cameraManager.frameHub.fps.coerceAtLeast(1)
+                )
+            }
             // Motion now gates the fMP4 clip path too, not just the old AVI
             // recorder. A separate on-demand clip in progress is not
             // disturbed: it was started by the user and runs on its own

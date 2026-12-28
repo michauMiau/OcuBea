@@ -1272,7 +1272,9 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
             // would be a claim about a frame nobody receives.
             "overlay" -> applyOverlay(value)
             "norecord" -> {
-                motionRecorder.enabled = value in OFF_VALUES
+                config.motionRecord = value in OFF_VALUES
+                if (config.motionRecord) cameraManager.startClipRecording(0, onDemand = false)
+                else if (!cameraManager.isOnDemandClip) cameraManager.stopClipRecording()
                 okText("ok")
             }
             "audio_only" -> {
@@ -1310,7 +1312,9 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
             // now describe one value rather than two unrelated ones.
             "motion_limit" -> applyMotionLimit(value)
             "video_recording" -> {
-                motionRecorder.enabled = value !in OFF_VALUES
+                config.motionRecord = value !in OFF_VALUES
+                if (config.motionRecord) cameraManager.startClipRecording(0, onDemand = false)
+                else if (!cameraManager.isOnDemandClip) cameraManager.stopClipRecording()
                 okText("ok")
             }
             // Answered the bare string "false": not an "Ok" pydroid reads as
@@ -1354,7 +1358,7 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
             "motion_detect" -> {
                 val on = value !in OFF_VALUES
                 motionDetector.enabled = on
-                if (on && config.motionRecord) motionRecorder.enabled = true
+                if (on && config.motionRecord) cameraManager.startClipRecording(0, onDemand = false)
                 ipWebcamOk()
             }
             "zoom" -> {
@@ -1413,7 +1417,7 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
                 val on = value == "on" || value == "true" || value == "1"
                 config.securityEnabled = on
                 motionDetector.enabled = on
-                motionRecorder.enabled = on && config.motionRecord
+                if (on && config.motionRecord) cameraManager.startClipRecording(0, onDemand = false)
                 okText("ok")
             }
             "motion_sensitivity" -> {
@@ -1424,8 +1428,11 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
             "recording" -> {
                 val on = value == "on" || value == "true" || value == "1"
                 config.motionRecord = on
-                motionRecorder.enabled = on && config.securityEnabled
-                if (!on) motionRecorder.stopAllIfIdle()
+                if (on && config.securityEnabled) {
+                    cameraManager.startClipRecording(0, onDemand = false)
+                } else if (!on && !cameraManager.isOnDemandClip) {
+                    cameraManager.stopClipRecording()
+                }
                 okText("ok")
             }
             // Both recording lengths were unclamped, so a single request from
@@ -2199,12 +2206,12 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
                 "Ok recording is disabled; enable it in OcuBea settings first"
             )
         }
-        motionRecorder.enabled = start
         if (start) {
             config.motionRecord = true
+            cameraManager.startClipRecording(0, onDemand = false)
         } else {
             config.motionRecord = false
-            motionRecorder.stopAllIfIdle()
+            if (!cameraManager.isOnDemandClip) cameraManager.stopClipRecording()
         }
         return ipWebcamOk(if (start) " started" else " stopped")
     }
@@ -2502,10 +2509,13 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
         // The recorder follows the user's own motion-record preference, not the
         // request: `motion_event=on` means "detect", and recording is a separate
         // decision the user already made.
-        motionRecorder.enabled = on && config.motionRecord
-        if (!on) motionRecorder.stopAllIfIdle()
+        if (on && config.motionRecord) {
+            cameraManager.startClipRecording(0, onDemand = false)
+        } else if (!on && !cameraManager.isOnDemandClip) {
+            cameraManager.stopClipRecording()
+        }
         return ipWebcamOk("; ${plan.reply} recording=" +
-            if (motionRecorder.enabled) "on" else "off")
+            if (on && config.motionRecord) "on" else "off")
     }
 
     /**

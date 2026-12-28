@@ -3,6 +3,7 @@ package com.ocubea.server
 import android.content.Context
 import com.ocubea.camera.CameraManager
 import com.ocubea.model.OcuBeaConfig
+import com.ocubea.security.ClipStorage
 import com.ocubea.security.MotionRecorder
 import com.ocubea.sensors.DeviceSensors
 import fi.iki.elonen.NanoHTTPD
@@ -182,10 +183,14 @@ class TelemetryHandler(
             append("\"motion\":{\"enabled\":${motionDetector.enabled},")
             append("\"detected\":${motionDetector.motionDetected},")
             append("\"sensitivity\":${motionDetector.sensitivity}},")
-            append("\"recording\":{\"enabled\":${motionRecorder.enabled},")
-            append("\"active\":${motionRecorder.recording},")
-            append("\"count\":${motionRecorder.listRecordings().size},")
-            append("\"last\":\"${motionRecorder.lastRecordingFile.orEmpty()}\"},")
+            val clip = cameraManager.clipTelemetry()
+            val clipArmed = clip["armed"] as? Boolean ?: false
+            val clipActive = clip["active"] as? Boolean ?: false
+            val clipFile = clip["file"] as? String ?: ""
+            append("\"recording\":{\"enabled\":$clipArmed,")
+            append("\"active\":$clipActive,")
+            append("\"count\":${ClipStorage.list(context).size},")
+            append("\"last\":\"$clipFile\"},")
             append("\"audio\":{\"enabled\":${config.audioEnabled},")
             append("\"clients\":${audio.clientCount()},")
             // Which codec the endpoints serve and what this device can prove it
