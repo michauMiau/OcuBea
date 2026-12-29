@@ -2262,3 +2262,45 @@ select.ctl,
   font-weight: 600;
   background: var(--surface-1);
 }
+
+/* Timeline page: flat NVR-style strip, no gradients or shadows. */
+.timeline-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 16px;
+}
+.tl-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.tl-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: var(--txt);
+}
+.tl-strip {
+  position: relative;
+  height: 44px;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.tl-mark {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  background: var(--acc);
+  border: 1px solid var(--txt);
+  border-radius: 50%;
+  padding: 0;
+}
+.tl-hours {
+  margin: 8px 0 12px;
+  color: var(--dim);
+}

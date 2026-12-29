@@ -15,7 +15,6 @@ import com.ocubea.security.ClipRetention
 import com.ocubea.security.ClipStorage
 import com.ocubea.security.MotionDetector
 import com.ocubea.security.MotionLimits
-import com.ocubea.security.MotionRecorder
 import com.ocubea.sensors.DeviceSensors
 import com.ocubea.stream.FrameHub
 import com.ocubea.ui.KeepScreenOn
@@ -33,14 +32,13 @@ import fi.iki.elonen.NanoHTTPD.Response.Status as Status
  *  - MJPEG stream + snapshots + audio
  *  - IP Webcam-compatible control API
  *  - ONVIF Profile S (WS-Discovery + SOAP)
- *  - Security camera (motion detection + AVI recording)
+ *  - Security camera (motion detection + H.264 clip recording)
  *  - Device telemetry and settings
  */
 class StreamServer(
     private val context: Context,
     private val cameraManager: CameraManager,
     private val motionDetector: MotionDetector,
-    private val motionRecorder: MotionRecorder,
     private val onvifDiscovery: OnvifDiscovery,
 
     private val config: OcuBeaConfig = OcuBeaConfig(context),
@@ -86,7 +84,6 @@ class StreamServer(
         auth = auth,
         config = config,
         sensors = sensors,
-        motionRecorder = motionRecorder,
         motionDetector = motionDetector,
         connectionStats = { connectionStats() },
         localIpFallback = { localIpFallback() },
@@ -465,9 +462,10 @@ class StreamServer(
     private fun handleVideoStatus(): Response {
         val sb = StringBuilder()
         sb.append("{")
-        sb.append("\"recording\":").append(motionRecorder.recording)
-        sb.append(",\"count\":").append(motionRecorder.recordingsCount)
-        sb.append(",\"last\":").append(JSONObject.quote(motionRecorder.lastRecordingFile ?: ""))
+        sb.append("\"recording\":").append(cameraManager.isRecordingClip)
+        sb.append(",\"count\":").append(ClipStorage.list(context).size)
+        sb.append(",\"last\":").append(JSONObject.quote(cameraManager.clipWriter?.activeClip ?: ""))
+        sb.append("\"}")
         sb.append("}")
         return newFixedLengthResponse(Status.OK, "application/json; charset=utf-8", sb.toString())
     }
@@ -485,7 +483,6 @@ class StreamServer(
         )
 
     fun stopServer() {
-        try { motionRecorder.finishClip() } catch (_: Exception) {}
         try { audio.stop() } catch (_: Exception) {}
         try { setTorch(false) } catch (_: Exception) {}
         super.stop()
@@ -1446,14 +1443,12 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
             "pre_record_seconds" -> {
                 val secs = (value.toIntOrNull() ?: MotionLimits.DEFAULT_PRE_RECORD_SECONDS)
                     .coerceIn(MotionLimits.MIN_PRE_RECORD_SECONDS, MotionLimits.MAX_PRE_RECORD_SECONDS)
-                motionRecorder.preRecordSeconds = secs
                 config.preRecordSeconds = secs
                 okText("ok $secs")
             }
             "max_clip_seconds" -> {
                 val secs = (value.toIntOrNull() ?: MotionLimits.DEFAULT_MAX_CLIP_SECONDS)
                     .coerceIn(MotionLimits.MIN_MAX_CLIP_SECONDS, MotionLimits.MAX_MAX_CLIP_SECONDS)
-                motionRecorder.maxClipSeconds = secs
                 config.maxClipSeconds = secs
                 okText("ok $secs")
             }
@@ -1818,15 +1813,18 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
      * GET  /recordings/<file>     — download
      * DELETE /recordings/<file>   — delete
      * POST /recordings/delete     — delete with ?name=
+     *
+     * The legacy name stays for IP Webcam clients, but the files are the
+     * H.264 clips in ClipStorage — there is no AVI writer anymore.
      */
     private fun handleRecordings(session: IHTTPSession): Response {
         val uri = session.uri ?: "/recordings"
         val rest = uri.removePrefix("/recordings").substringBefore('?').trimStart('/')
-        val dir = recordingsDir()
+        val dir = clipsDir()
 
         return when {
             rest.isEmpty() && session.method == Method.GET -> {
-                val files = motionRecorder.listRecordings()
+                val files = ClipStorage.list(context)
                 val items = files.joinToString(",") {
                     """{"name":"${it.name}","size":${it.length()},"modified":${it.lastModified()}}"""
                 }
@@ -1836,25 +1834,25 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
             (session.method == Method.DELETE && rest.isNotEmpty()) ||
                 (session.method == Method.POST && rest.startsWith("delete")) -> {
                 val name = if (rest.isNotEmpty() && rest != "delete") rest else parseParams(session)["name"].orEmpty()
-                okText(if (motionRecorder.deleteRecording(name)) "deleted" else "not found")
+                val file = File(dir, name)
+                val deleted = name.endsWith(".mp4") && !name.contains("..") && !name.contains('/')
+                    && file.exists() && file.delete()
+                okText(if (deleted) "deleted" else "not found")
             }
 
             else -> {
                 // Reject traversal before touching the filesystem
-                if (rest.isEmpty() || !rest.endsWith(".avi") || rest.contains("..") || rest.contains('/')) {
+                if (rest.isEmpty() || !rest.endsWith(".mp4") || rest.contains("..") || rest.contains('/')) {
                     return badRequest("invalid recording name")
                 }
                 val file = File(dir, rest)
                 if (!file.exists() || !file.canonicalPath.startsWith(dir.canonicalPath)) {
                     return notFound(rest)
                 }
-                newFixedLengthResponse(Status.OK, "video/x-msvideo", file.inputStream(), file.length())
+                newFixedLengthResponse(Status.OK, "video/mp4", file.inputStream(), file.length())
             }
         }
     }
-
-    private fun recordingsDir(): File =
-        (context.getExternalFilesDir(null) ?: context.filesDir).resolve("recordings")
 
     // ── Clip management ─────────────────────────────────────
     //
@@ -1972,7 +1970,7 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
         val raw = readBody(session).ifBlank {
             session.parms?.entries?.joinToString(",") { (k, v) -> "$k=$v" }.orEmpty()
         }
-        val names = Regex("klip_[A-Za-z0-9_.\\-]+\\.mp4|motion_[A-Za-z0-9_.\\-]+\\.avi").findAll(raw).map { it.value }.toSet()
+        val names = Regex("klip_[A-Za-z0-9_.\\-]+\\.mp4").findAll(raw).map { it.value }.toSet()
         if (names.isEmpty()) return badRequest("no clip names given")
         val active = cameraManager.clipWriter?.activeClip
         var deleted = 0
@@ -2044,30 +2042,25 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
     // ── Upstream-compatible recording aliases ─────────────────
     //
     // IP Webcam exposes /startvideo, /stopvideo, /list_videos and /v/<file>.
-    // OcuBea records Motion-JPEG AVI, so the .mp4 extension upstream uses is
-    // served as .avi where possible and the real extension is reported in the
-    // listing — the routes and verbs match, which is what scripts depend on.
+    // OcuBea records H.264 fMP4 clips; the routes and verbs match upstream,
+    // which is what scripts depend on.
 
     private fun handleStartVideo(session: IHTTPSession): Response {
-        if (!motionRecorder.enabled) {
-            return badRequest("motion recording is disabled, enable it in settings first")
-        }
         if (!cameraManager.isStreaming) {
             return newFixedLengthResponse(
                 Status.SERVICE_UNAVAILABLE, "text/plain", "Camera not streaming"
             )
         }
         val name = parseParams(session)["name"].orEmpty()
-        return if (name.isNotEmpty() && (name.contains('/') || name.contains(".."))) {
-            badRequest("invalid name")
-        } else {
-            // Arm the recorder; it opens a clip on the next motion event.
-            okText("recording armed${if (name.isNotEmpty()) " as $name" else ""}")
+        if (name.isNotEmpty() && (name.contains('/') || name.contains(".."))) {
+            return badRequest("invalid name")
         }
+        cameraManager.startClipRecording(0, onDemand = true)
+        return okText("recording armed${if (name.isNotEmpty()) " as $name" else ""}")
     }
 
     private fun handleStopVideo(): Response {
-        motionRecorder.finishClip()
+        cameraManager.stopClipRecording()
         return okText("stopped")
     }
 
@@ -2084,13 +2077,12 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
         if (name.isEmpty() || name.contains("..") || name.contains('/')) {
             return badRequest("invalid video name")
         }
-        val dir = recordingsDir()
+        val dir = clipsDir()
         val file = File(dir, name)
         if (!file.exists() || !file.canonicalPath.startsWith(dir.canonicalPath)) {
             return notFound(name)
         }
-        val mime = if (name.endsWith(".avi")) "video/x-msvideo" else "video/mp4"
-        return newFixedLengthResponse(Status.OK, mime, file.inputStream(), file.length())
+        return newFixedLengthResponse(Status.OK, "video/mp4", file.inputStream(), file.length())
     }
 
     // ═══ Helpers ═══════════════════════════════════════════════
@@ -2122,7 +2114,7 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
         appendLine("status:      /status.json  /sensors.json  /config.json")
         appendLine("controls:    /focus  /ptz?zoom=  /torchon  /torchoff  /settings/<name>?set=<v>")
         appendLine("onvif:       POST /onvif/device_service")
-        appendLine("recordings:  /recordings  /recordings/<name>.avi")
+        appendLine("recordings:  /recordings  /recordings/<name>.mp4  /clips")
         if (auth.isEnabled()) appendLine("auth:        token required (?token=, Bearer, X-Auth-Token)")
     }
 
@@ -2480,12 +2472,11 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
         val plan = BehaviorSettingsPlan.motionLimit(value)
         if (plan.isRefusal) return badRequest(plan.refusal ?: "motion_limit cannot be applied")
         val secs = plan.seconds ?: return badRequest("motion_limit did not parse")
-        motionRecorder.maxClipSeconds = secs
         config.maxClipSeconds = secs
         // The number the client will read back from the sensor, named as such:
-        // /sensors.json?sense=motion_limit returns this recorder's value, so a
+        // /sensors.json?sense=motion_limit returns the config value, so a
         // client can verify the write instead of trusting the reply.
-        return ipWebcamOk("; ${plan.reply} sensor=${motionRecorder.maxClipSeconds}")
+        return ipWebcamOk("; ${plan.reply} sensor=${config.maxClipSeconds}")
     }
 
     /**

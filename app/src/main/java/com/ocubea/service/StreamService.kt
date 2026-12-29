@@ -16,7 +16,6 @@ import com.ocubea.model.OcuBeaConfig
 import com.ocubea.onvif.OnvifDiscovery
 import com.ocubea.security.ClipStorage
 import com.ocubea.security.MotionDetector
-import com.ocubea.security.MotionRecorder
 import com.ocubea.security.MotionTonePlayer
 import com.ocubea.security.OverheatProtection
 import com.ocubea.sensors.DeviceSensors
@@ -79,7 +78,6 @@ class StreamService : LifecycleService() {
     // NOTE: created in onCreate() — the context is not attached during construction
     private lateinit var cameraManager: CameraManager
     private lateinit var motionDetector: MotionDetector
-    private lateinit var motionRecorder: MotionRecorder
 
     /**
      * The audible motion notification.
@@ -118,17 +116,15 @@ class StreamService : LifecycleService() {
         super.onCreate()
         instance = this
 
-        val recordDir = ClipStorage.root(this)
-        motionRecorder = MotionRecorder(recordDir)
         motionTone = MotionTonePlayer(OcuBeaConfig(applicationContext))
         motionDetector = MotionDetector(config.motionSensitivity)
         cameraManager = CameraManager(applicationContext, config).also {
             it.lifecycleOwner = this
             it.onCameraError = { msg -> reportError(msg) }
             // Motion detection needs frames even with zero MJPEG viewers, or
-            // the feature silently never runs. The service owns both objects,
+            // the feature silently never runs. The service owns the detector,
             // so it answers the question rather than the camera reaching in.
-            it.motionActiveProvider = { motionDetector.enabled || motionRecorder.enabled }
+            it.motionActiveProvider = { motionDetector.enabled }
         }
 
         CrashLogger.installIfNeeded(applicationContext)
@@ -195,26 +191,18 @@ class StreamService : LifecycleService() {
             null
         }
 
-        // Security pipeline: every frame → motion detector → recorder
+        // Security pipeline: every frame → motion detector → H.264 clip.
+        // The clip encoder sits idle until motion shows up, so arming it
+        // costs one MediaCodec instance and nothing else.
         if (config.securityEnabled) {
             motionDetector.enabled = true
-            motionRecorder.enabled = config.motionRecord
             motionDetector.setSensitivity(config.motionSensitivity)
-            motionRecorder.preRecordSeconds = config.preRecordSeconds
-            motionRecorder.maxClipSeconds = config.maxClipSeconds
-            // Clip path: the encoder sits idle until motion shows up, so arming
-            // it costs one MediaCodec instance and nothing else. The AVI
-            // recorder above stays for /recordings, which is the IP Webcam
-            // compatibility surface and must keep its old format.
             if (config.motionRecord) cameraManager.startClipRecording(0, onDemand = false)
         }
         // Retention runs regardless of the security toggle: a user who turned
         // motion recording off may still have old clips on disk, and the limits
         // have to keep applying to them.
         ensureClipRetention()
-        MotionRecorder.lastWidth = cameraManager.currentTargetWidth
-        MotionRecorder.lastHeight = cameraManager.currentTargetHeight
-
         cameraManager.onFrameCaptured = { jpeg, _ -> onCameraFrame(jpeg) }
         cameraManager.onFrameHeartbeat = { lastFrameAt = System.currentTimeMillis() }
         // Marked running BEFORE start(). start() is asynchronous -- the provider
@@ -251,8 +239,7 @@ class StreamService : LifecycleService() {
         var lastFailure: java.net.BindException? = null
         for (port in preferredPort..lastPort) {
             val server = StreamServer(
-                applicationContext, cameraManager, motionDetector, motionRecorder,
-                onvifDiscovery, config, port
+                applicationContext, cameraManager, motionDetector, onvifDiscovery, config, port
             )
             try {
                 server.applyOptionalTls()
@@ -273,10 +260,7 @@ class StreamService : LifecycleService() {
     private fun onCameraFrame(jpeg: ByteArray) {
         lastFrameAt = System.currentTimeMillis()
         val clipArmed = cameraManager.isClipArmed
-        if (!motionDetector.enabled && !motionRecorder.enabled && !clipArmed) {
-            motionRecorder.stopAllIfIdle()
-            return
-        }
+        if (!motionDetector.enabled && !clipArmed) return
         try {
             // The detector decodes the JPEG itself, with inSampleSize, so the
             // frame is never expanded to two megapixels just to be shrunk to a
@@ -290,21 +274,9 @@ class StreamService : LifecycleService() {
             // where the client asked for one notification.
             if (motion && !motionWasActive) motionTone?.onMotionEvent(System.currentTimeMillis())
             motionWasActive = motion
-            // One recording engine for motion: when the H.264 clip is armed, the
-            // motion event is recorded there. The AVI recorder only receives
-            // frames for an explicit legacy arm (e.g. /startvideo), so a motion
-            // event no longer writes the same event twice in two formats.
-            if (!cameraManager.isClipArmed) {
-                motionRecorder.onFrame(
-                    jpeg,
-                    isMotion = motion,
-                    fps = cameraManager.frameHub.fps.coerceAtLeast(1)
-                )
-            }
-            // Motion now gates the fMP4 clip path too, not just the old AVI
-            // recorder. A separate on-demand clip in progress is not
-            // disturbed: it was started by the user and runs on its own
-            // duration or an explicit stop.
+            // Motion gates the fMP4 clip path. A separate on-demand clip in
+            // progress is not disturbed: it was started by the user and runs
+            // on its own duration or an explicit stop.
             if (clipArmed) {
                 if (motion) {
                     if (!cameraManager.isRecordingClip) startMotionClip()
@@ -384,7 +356,6 @@ class StreamService : LifecycleService() {
         if (!cameraRunning.compareAndSet(true, false)) return
         try { cameraManager.stopHls() } catch (_: Exception) {}
         try { cameraManager.stop() } catch (_: Exception) {}
-        try { motionRecorder.finishClip() } catch (_: Exception) {}
         updateNotification(getString(R.string.streaming_stopped))
     }
 
@@ -396,7 +367,6 @@ class StreamService : LifecycleService() {
         streamServer = null
         try { onvifDiscovery.stop() } catch (_: Exception) {}
         try { cameraManager.stop() } catch (_: Exception) {}
-        try { motionRecorder.finishClip() } catch (_: Exception) {}
         // The native audio handle a ToneGenerator holds. Not releasing it leaks
         // an audio resource per stop, and a phone that has been started and
         // stopped a few times by the watchdog starts failing to open one --

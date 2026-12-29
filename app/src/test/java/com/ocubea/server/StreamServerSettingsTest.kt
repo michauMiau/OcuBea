@@ -6,7 +6,6 @@ import com.ocubea.camera.CameraManager
 import com.ocubea.model.OcuBeaConfig
 import com.ocubea.onvif.OnvifDiscovery
 import com.ocubea.security.MotionDetector
-import com.ocubea.security.MotionRecorder
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,7 +56,6 @@ class StreamServerSettingsTest {
 
     private lateinit var context: Context
     private lateinit var camera: CameraManager
-    private lateinit var recorder: MotionRecorder
     private lateinit var config: OcuBeaConfig
     private var server: StreamServer? = null
     private var port: Int = 0
@@ -71,7 +69,6 @@ class StreamServerSettingsTest {
         `when`(context.applicationContext).thenReturn(context)
 
         camera = mock(CameraManager::class.java)
-        recorder = mock(MotionRecorder::class.java)
         val discovery = mock(OnvifDiscovery::class.java)
         config = OcuBeaConfig(prefs())
         // A real OcuBeaConfig over stubbed preferences, not a mock of the config
@@ -84,7 +81,7 @@ class StreamServerSettingsTest {
         // against.
         // Port 0 lets the kernel choose, so a run can never collide with a real
         // camera on 8080 or with a parallel test.
-        val s = StreamServer(context, camera, MotionDetector(), recorder, discovery, config, 0)
+        val s = StreamServer(context, camera, MotionDetector(), discovery, config, 0)
         s.start(2000, true)
         port = s.listeningPort
         server = s

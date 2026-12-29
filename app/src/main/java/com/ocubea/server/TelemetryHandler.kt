@@ -4,7 +4,7 @@ import android.content.Context
 import com.ocubea.camera.CameraManager
 import com.ocubea.model.OcuBeaConfig
 import com.ocubea.security.ClipStorage
-import com.ocubea.security.MotionRecorder
+import com.ocubea.security.MotionDetector
 import com.ocubea.sensors.DeviceSensors
 import fi.iki.elonen.NanoHTTPD
 import fi.iki.elonen.NanoHTTPD.IHTTPSession
@@ -34,7 +34,6 @@ class TelemetryHandler(
     private val auth: ApiAuth,
     private val config: OcuBeaConfig,
     private val sensors: DeviceSensors,
-    private val motionRecorder: MotionRecorder,
     private val motionDetector: com.ocubea.security.MotionDetector,
     private val connectionStats: () -> Map<String, Int>,
     private val localIpFallback: () -> String,
@@ -321,7 +320,7 @@ class TelemetryHandler(
         // motion_limit: the requested value and the recorder's, because they can
         // differ if a clip is in flight and the recorder clamps on its own path.
         sb.append("\"motion_limit\":{\"requested_s\":${config.maxClipSeconds},")
-        sb.append("\"recorder_s\":${motionRecorder.maxClipSeconds}},")
+        sb.append("\"recorder_s\":${config.maxClipSeconds},")
         // motion_event / motion_active: the same armed flag under two names,
         // with motion_active marked read-only so the refusal in the handler is
         // discoverable from telemetry alone.
@@ -387,7 +386,7 @@ class TelemetryHandler(
             "sound_event" to boolStr(config.soundEventEnabled),
             "sound_timeout" to config.soundTimeoutSeconds.toString(),
             "motion_event" to boolStr(config.motionEventEnabled),
-            "motion_limit" to motionRecorder.maxClipSeconds.toString(),
+            "motion_limit" to config.maxClipSeconds.toString(),
             "audio" to boolStr(config.audioEnabled),
             // The chosen codec, under the name pydroid looks for. Without it in
             // curvals a client restoring settings has nothing to read the codec
@@ -483,7 +482,7 @@ private fun boolJson(on: Boolean) = "\"" + boolStr(on) + "\""
     fun singleSensor(name: String): String = when (name) {
         "battery_level" -> batteryLevel().toString()
         "motion", "motion_detect", "motion_active", "motion_event" ->
-            (motionDetector.motionDetected || motionRecorder.recording).toString()
+            (motionDetector.motionDetected || cameraManager.isRecordingClip).toString()
         "torch" -> torchOn().toString()
         "ffc" -> cameraManager.isUsingFrontCamera().toString()
         "night_vision" -> cameraManager.nightVisionEnabled.toString()
@@ -497,7 +496,7 @@ private fun boolJson(on: Boolean) = "\"" + boolStr(on) + "\""
         "zoom" -> cameraManager.zoomRatio().toString()
         "video_connections" -> cameraManager.frameHub.viewerCount().toString()
         "audio_connections" -> audio.clientCount().toString()
-        "video_recording" -> motionRecorder.recording.toString()
+        "video_recording" -> cameraManager.isRecordingClip.toString()
         "video_chunk_len" -> (cameraManager.frameHub.getLatest()?.size ?: 0).toString()
         "audio_only" -> (!config.audioEnabled).toString()
         "ivideon_streaming" -> "false"
@@ -519,7 +518,7 @@ private fun boolJson(on: Boolean) = "\"" + boolStr(on) + "\""
         "flashmode" -> (if (torchOn()) "torch" else "off").toString()
             .let { "\"$it\"" }
         "focus_distance" -> "0.0"
-        "motion_limit" -> motionRecorder.maxClipSeconds.toString()
+        "motion_limit" -> config.maxClipSeconds.toString()
         // These three answered the constants "false", "false" and "0" while
         // /settings/sound, sound_event and sound_timeout answered "ok" for every
         // value -- a client could read a state that no write had ever produced.

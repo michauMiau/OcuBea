@@ -6,7 +6,6 @@ import com.ocubea.camera.CameraManager
 import com.ocubea.model.OcuBeaConfig
 import com.ocubea.onvif.OnvifDiscovery
 import com.ocubea.security.MotionDetector
-import com.ocubea.security.MotionRecorder
 import com.ocubea.stream.FrameHub
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -32,10 +31,9 @@ class IpWebcamCompatEndpointsTest {
         `when`(context.applicationContext).thenReturn(context)
         camera = mock(CameraManager::class.java)
         `when`(camera.frameHub).thenReturn(FrameHub())
-        val recorder = mock(MotionRecorder::class.java)
         val discovery = mock(OnvifDiscovery::class.java)
         config = OcuBeaConfig(prefs())
-        val s = StreamServer(context, camera, MotionDetector(), recorder, discovery, config, 0)
+        val s = StreamServer(context, camera, MotionDetector(), discovery, config, 0)
         s.start(2000, true)
         port = s.listeningPort
         server = s

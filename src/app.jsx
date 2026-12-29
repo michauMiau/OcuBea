@@ -14,7 +14,6 @@ import {
   get,
   setSetting,
   ptz,
-  deleteRecording,
   setToken,
   getToken,
   clipOnFile,
@@ -28,7 +27,6 @@ import {
   setHlsProfile,
   clearClips,
   pruneClips,
-  deleteAllRecordings,
   t,
   uptime,
   LANG as T_LANG,
@@ -806,6 +804,8 @@ function App() {
   const [mode, setMode] = useState(() => localStorage.getItem('ocubea_mode') || 'mjpeg');
   const [lowLatency, setLowLatency] = useState(() => localStorage.getItem('ocubea_ll') === '1');
   const [clips, setClips] = useState([]);
+  const [clipMeta, setClipMeta] = useState(null);
+  const [showTimeline, setShowTimeline] = useState(false);
   // Clip telemetry is polled on its own, separately from the file lists: it
   // changes while a clip is being written and there is no reason to re-read the
   // whole list for that. `dropped` in particular is the only way to see frames
@@ -838,7 +838,6 @@ function App() {
       /* optional */
     }
   };
-  const [recordings, setRecordings] = useState([]);
   const [flash, setFlash] = useState('');
   const [token, setTokenState] = useState(() => getToken());
   // i18n.js owns the choice; the header just reflects it and flips it.
@@ -892,19 +891,18 @@ function App() {
     // These answer with { clips: [...] } and { recordings: [...] }, not bare
     // arrays; reading the response itself rendered an empty list with no error.
     try {
-      setClips((await get('/clips')).clips || []);
+      const r = await get('/clips');
+      setClips(r.clips || []);
+      setClipMeta(r);
     } catch {
       /* not mounted */
-    }
-    try {
-      setRecordings((await get('/recordings')).recordings || []);
-    } catch {
-      /* none yet */
     }
   }, []);
 
   useEffect(() => {
     loadLists();
+    const h = setInterval(loadLists, 5000);
+    return () => clearInterval(h);
   }, [loadLists]);
 
   // Every action goes through here so a failure is visible instead of silent.
@@ -944,6 +942,91 @@ function App() {
   // status.json nests these under "motion": { enabled, detected, sensitivity }.
   const motion = s.motion || {};
 
+  if (showTimeline) {
+    const now = Date.now();
+    const windowMs = 24 * 3600 * 1000;
+    const start = now - windowMs;
+    const sorted = [...clips].sort((a, b) => (a.modified || 0) - (b.modified || 0));
+    const totalBytes =
+      clipMeta && clipMeta.bytes != null
+        ? clipMeta.bytes
+        : clips.reduce((n, c) => n + (c.size || 0), 0);
+    return html` <div class="timeline-page">
+      <div class="tl-head">
+        <button class="ctl" onClick=${() => setShowTimeline(false)}>${t('back')}</button>
+        <h1>${t('timeline')}</h1>
+      </div>
+      <div class="tl-stats">
+        <span>${t('clips')}: ${clips.length}</span>
+        <span>${t('totalSize')}: ${bytes(totalBytes)}</span>
+        ${clipMeta &&
+        clipMeta.free != null &&
+        html`<span>${t('free')}: ${bytes(clipMeta.free)}</span>`}
+      </div>
+      <div class="tl-strip" role="img" aria-label=${t('timeline')}>
+        ${sorted.map((c) => {
+          const pct = Math.max(
+            0,
+            Math.min(100, (((c.modified || start) - start) / windowMs) * 100),
+          );
+          return html`<button
+            class="tl-mark"
+            style=${`left:${pct}%`}
+            title=${c.name}
+            onClick=${() => setClipPreview(c.name)}
+          ></button>`;
+        })}
+      </div>
+      <div class="tl-hours"><span>${t('last24')}</span></div>
+      <section class="files">
+        ${clips.length === 0
+          ? html`<p class="dim">${t('noClips')}</p>`
+          : clips.map(
+              (c) =>
+                html` <div class="row file">
+                  <span class="name" title=${c.name} onClick=${() => setClipPreview(c.name)}
+                    >${c.name}</span
+                  >
+                  <span class="size">${bytes(c.size)}</span>
+                  ${c.modified &&
+                  html`<span class="size">${new Date(c.modified).toLocaleString()}</span>`}
+                  <a
+                    class="ctl"
+                    href=${'/clips/' + encodeURIComponent(c.name)}
+                    download
+                    title=${t('download')}
+                    >↓</a
+                  >
+                  <button
+                    class="ctl"
+                    onClick=${() => act(clipOnFile, 'delete', c.name, loadLists)}
+                    title=${t('deleteClip')}
+                  >
+                    ✕
+                  </button>
+                </div>`,
+            )}
+      </section>
+      ${clipPreview &&
+      html` <section class="preview">
+        <h2>${t('clipPreview')}</h2>
+        <video
+          src=${'/clips/' + encodeURIComponent(clipPreview)}
+          controls
+          autoplay
+          playsinline
+          style="width:100%;max-height:60vh;background:#000"
+        ></video>
+        <div class="row">
+          <a class="ctl" href=${'/clips/' + encodeURIComponent(clipPreview)} download
+            >${t('download')}</a
+          >
+          <button class="ctl danger" onClick=${() => setClipPreview(null)}>${t('close')}</button>
+        </div>
+      </section>`}
+    </div>`;
+  }
+
   return html`
     <div class="shell">
       <aside class="side" aria-label="Camera navigation">
@@ -960,7 +1043,9 @@ function App() {
           >
             ${t('controls')}
           </button>
-          <a href="#recordings">${t('recordings')}</a>
+          <button class="side-nav-btn" onClick=${() => setShowTimeline(true)}>
+            ${t('timeline')}
+          </button>
           <a href="#clips">${t('clips')}</a>
           <a href="#device">${t('device')}</a>
           <a href="#api">${t('api')}</a>
@@ -1402,61 +1487,6 @@ function App() {
                 }}
               />
             <//>
-          </section>
-
-          <section class="files" id="recordings">
-            <h2>${t('recordings')} ${recordings.length}</h2>
-            <div class="row">
-              <${Tile}
-                id="bRec"
-                on=${!!recording.enabled}
-                label=${t('continuousRecording')}
-                onChange=${(v) =>
-                  act(setSetting, 'recording', v ? 'on' : 'off', async () => {
-                    await poll();
-                    await loadLists();
-                  })}
-                icon="M12 14a2 2 0 100-4 2 2 0 000 4zM5.5 8.5h13l1 10h-15l1-10zM9 5l3-2 3 2"
-              />
-              <button id="bRefreshRec" class="ctl" onClick=${() => act(loadLists)}>
-                ${t('refresh')}
-              </button>
-              <!-- Disabled on an empty list rather than a no-op click: the bulk
-               delete walks the list client-side, so with nothing recorded it
-               sends no request at all, and a live-looking button that does
-               nothing is the same failure as the undefined helpers were. -->
-              <button
-                id="bDelAll"
-                class="ctl danger"
-                disabled=${recordings.length === 0}
-                onClick=${() => act(deleteAllRecordings, recordings, loadLists)}
-              >
-                ${t('deleteAll')}
-              </button>
-            </div>
-            ${recordings.length === 0
-              ? html`<p class="dim">${t('noRecordings')}</p>`
-              : recordings.map(
-                  (r) =>
-                    html` <div class="row file">
-                      <span class="name" title=${r.name}>${r.name}</span>
-                      <span class="size">${bytes(r.size)}</span>
-                      <a
-                        class="ctl"
-                        href=${'/recordings/' + encodeURIComponent(r.name)}
-                        download
-                        title=${t('download')}
-                        >↓</a
-                      >
-                      <button
-                        class="ctl"
-                        onClick=${() => act(deleteRecording, r.name, loadLists)}
-                        title=${t('deleteClip')}
-                      >
-                        ✕
-                      </button>
-                    </div>`,
-                )}
           </section>
 
           <section class="files" id="clips">
