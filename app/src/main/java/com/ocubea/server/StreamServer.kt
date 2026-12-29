@@ -1422,6 +1422,21 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
                 config.motionSensitivity = motionDetector.sensitivity
                 okText("ok")
             }
+            "motion_zones" -> {
+                if (value.length != 12 || value.any { it != '0' && it != '1' }) {
+                    badRequest("motion_zones must be 12 flags (0/1)")
+                } else {
+                    motionDetector.setZones(value)
+                    config.motionZones = value
+                    okText("ok")
+                }
+            }
+            "motion_preview" -> {
+                val on = value == "on" || value == "true" || value == "1"
+                config.motionPreview = on
+                cameraManager.motionPreviewEnabled = on
+                okText(if (on) "on" else "off")
+            }
             "recording" -> {
                 val on = value == "on" || value == "true" || value == "1"
                 config.motionRecord = on
@@ -1891,6 +1906,19 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
         }
     }
 
+    /** Start timestamp embedded in a clip filename, or 0 when it does not parse. */
+    private fun parseClipStart(name: String): Long {
+        val groups = Regex("klip_(\\d{4})-(\\d{2})-(\\d{2})_(\\d{2})-(\\d{2})-(\\d{2})").find(name)?.groups
+        val nums = groups?.drop(1)?.mapNotNull { it?.value?.toIntOrNull() } ?: return 0
+        if (nums.size != 6) return 0
+        return runCatching {
+            java.util.Calendar.getInstance().apply {
+                set(nums[0], nums[1] - 1, nums[2], nums[3], nums[4], nums[5])
+                set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }.getOrDefault(0L)
+    }
+
     private fun clipsIndex(): Response {
         val files = ClipStorage.list(context)
         // Built by hand rather than with a raw-string template per entry: a
@@ -1902,6 +1930,12 @@ private fun handleHlsProfile(session: IHTTPSession): Response {
                 append("{\"name\":\"").append(f.name)
                 append("\",\"size\":").append(f.length())
                 append(",\"modified\":").append(f.lastModified())
+                // Start time from the filename (klip_<yyyy-MM-dd_HH-mm-ss>.mp4);
+                // duration is end (lastModified) minus start, like a timeline
+                // segment. 0 when the name does not parse.
+                val start = parseClipStart(f.name)
+                append(",\"start\":").append(start)
+                append(",\"duration\":").append(if (start > 0) (f.lastModified() - start).coerceAtLeast(0) else 0)
                 append(",\"recording\":")
                 append(f.name == cameraManager.clipWriter?.activeClip)
                 append('}')

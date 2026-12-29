@@ -26,6 +26,14 @@ class MotionDetector(
         private set
     @Volatile var motionDetected: Boolean = false
         private set
+    /** Cells (32×24 grid indices) that changed in the last evaluated frame. */
+    @Volatile var lastChangedCells: List<Int> = emptyList()
+        private set
+    /** IP-Webcam-style motion sensor: changed fraction × 1000 (0..1000). */
+    @Volatile var motionScore: Int = 0
+        private set
+    /** 12 zones (4×3) over the grid; disabled zones never trigger motion. */
+    @Volatile private var zoneMask: BooleanArray = BooleanArray(12) { true }
 
     /** Fired on the rising edge of motion detection. */
     var onMotionStart: (() -> Unit)? = null
@@ -42,6 +50,15 @@ class MotionDetector(
         sensitivity = clamped
         threshold = computeThreshold(clamped)
     }
+
+    /** Mask of 12 zone flags, e.g. "111111111111" (all on) or "100100100100". */
+    fun setZones(mask: String) {
+        val m = BooleanArray(12) { true }
+        for (i in 0 until minOf(12, mask.length)) m[i] = mask[i] == '1'
+        zoneMask = m
+    }
+
+    fun zonesMask(): String = zoneMask.joinToString("") { if (it) "1" else "0" }
 
     private fun computeThreshold(s: Int): Int = ((100 - s.coerceIn(0, 100)) * 40 / 100) + 2
 
@@ -120,9 +137,11 @@ class MotionDetector(
         // One atomic swap: exactly one thread gets the predecessor, and the
         // frame a thread installs is never the frame another thread compares to.
         val prev = differ.swap(cur) ?: return motionDetected
-
+        val changed = differ.diffCells(cur, prev, threshold, zoneMask)
+        lastChangedCells = changed.toList()
+        motionScore = (changed.size * 1000 / cur.size.coerceAtLeast(1)).coerceIn(0, 1000)
         val now = System.currentTimeMillis()
-        val detected = differ.differs(cur, prev, threshold)
+        val detected = changed.size.toFloat() / cur.size >= minChangedFraction
         return if (detected) {
             lastMotionTime = now
             if (!motionDetected) { motionDetected = true; onMotionStart?.invoke() }

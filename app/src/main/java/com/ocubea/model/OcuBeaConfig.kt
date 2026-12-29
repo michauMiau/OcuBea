@@ -191,6 +191,14 @@ class OcuBeaConfig(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_MOTION_RECORD, true)
         set(v) = prefs.edit().putBoolean(KEY_MOTION_RECORD, v).apply()
 
+    var motionZones: String
+        get() = prefs.getString(KEY_MOTION_ZONES, "111111111111") ?: "111111111111"
+        set(v) = prefs.edit().putString(KEY_MOTION_ZONES, v).apply()
+
+    var motionPreview: Boolean
+        get() = prefs.getBoolean(KEY_MOTION_PREVIEW, false)
+        set(v) = prefs.edit().putBoolean(KEY_MOTION_PREVIEW, v).apply()
+
     var preRecordSeconds: Int
         get() = prefs.getInt(KEY_PRE_RECORD, 2).coerceIn(0, 10)
         set(v) = prefs.edit().putInt(KEY_PRE_RECORD, v.coerceIn(0, 10)).apply()
@@ -401,6 +409,8 @@ class OcuBeaConfig(private val prefs: SharedPreferences) {
         const val KEY_SECURITY = "security_enabled"
         const val KEY_MOTION_SENS = "motion_sensitivity"
         const val KEY_MOTION_RECORD = "motion_record"
+        const val KEY_MOTION_ZONES = "motion_zones"
+        const val KEY_MOTION_PREVIEW = "motion_preview"
         const val KEY_PRE_RECORD = "pre_record_seconds"
         const val KEY_MAX_CLIP = "max_clip_seconds"
         const val KEY_SOUND = "motion_sound"

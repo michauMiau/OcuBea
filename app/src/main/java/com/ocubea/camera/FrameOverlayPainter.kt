@@ -137,6 +137,30 @@ class FrameOverlayPainter {
         }
     }
 
+    /**
+     * Motion preview: translucent red boxes over the 32×24 grid cells that
+     * changed on the previous frame (one frame of lag, like IP Webcam's
+     * motion preview). Drawn after effects, on the final bitmap.
+     */
+    fun paintMotion(source: Bitmap, cells: List<Int>) {
+        if (cells.isEmpty() || source.width <= 0 || source.height <= 0) return
+        try {
+            val canvas = Canvas(source)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(90, 255, 60, 60)
+            }
+            val cw = source.width.toFloat() / 32f
+            val ch = source.height.toFloat() / 24f
+            for (cell in cells) {
+                val x = (cell % 32) * cw
+                val y = (cell / 32) * ch
+                canvas.drawRect(x, y, x + cw, y + ch, paint)
+            }
+        } catch (_: Throwable) {
+            // Motion preview is a nicety; the frame still publishes.
+        }
+    }
+
     /** Frames stamped since the process started, for /status.json. */
     fun stampedFrames(): Long = stamped
 

@@ -57,6 +57,10 @@ class CameraManager(
      */
     val overlay = FrameOverlayPainter()
 
+    /** Motion preview: draw changed cells on the frame (one frame lag). */
+    @Volatile var motionPreviewEnabled: Boolean = false
+    @Volatile var motionCellsProvider: (() -> List<Int>)? = null
+
     private var cameraProvider: ProcessCameraProvider? = null
     private var cameraRef: androidx.camera.core.Camera? = null
     private var highSpeedSession: HighSpeedCamera2Session? = null
@@ -1275,6 +1279,11 @@ class CameraManager(
                             // The painter draws onto the final bitmap in place, so
                             // ownership is unchanged.
                             overlay.paint(processed, config.deviceName, System.currentTimeMillis())
+                            if (motionPreviewEnabled) {
+                                motionCellsProvider?.invoke()?.let { cells ->
+                                    overlay.paintMotion(processed, cells)
+                                }
+                            }
                             val quality = jpegQualityOverride.coerceIn(40, 100)
                             val bos = jpegPool.acquire()
                             val jpeg: ByteArray

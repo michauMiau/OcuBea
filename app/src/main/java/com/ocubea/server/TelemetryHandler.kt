@@ -181,7 +181,10 @@ class TelemetryHandler(
             append("\"max\":${cameraManager.maxZoomRatio()}},")
             append("\"motion\":{\"enabled\":${motionDetector.enabled},")
             append("\"detected\":${motionDetector.motionDetected},")
-            append("\"sensitivity\":${motionDetector.sensitivity}},")
+            append("\"sensor\":${motionDetector.motionScore},")
+            append("\"zones\":\"${motionDetector.zonesMask()}\",")
+            append("\"sensitivity\":${motionDetector.sensitivity},")
+            append("\"preview\":${config.motionPreview}}},")
             val clip = cameraManager.clipTelemetry()
             val clipArmed = clip["armed"] as? Boolean ?: false
             val clipActive = clip["active"] as? Boolean ?: false

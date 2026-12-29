@@ -2304,3 +2304,32 @@ select.ctl,
   margin: 8px 0 12px;
   color: var(--dim);
 }
+
+/* Motion zones: 4x3 grid of toggles, flat like the rest of the UI. */
+.zone-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 28px);
+  gap: 4px;
+}
+.zone-cell {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  background: var(--surface-1);
+  border-radius: 4px;
+  padding: 0;
+}
+.zone-cell.on {
+  background: var(--acc);
+  border-color: var(--acc);
+}
+.tl-tick {
+  position: absolute;
+  bottom: 2px;
+  font-size: 10px;
+  color: var(--dim);
+}
+.tl-mark.active {
+  background: var(--acc);
+  border-color: var(--txt);
+}

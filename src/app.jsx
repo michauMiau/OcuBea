@@ -940,7 +940,7 @@ function App() {
   const zoomMax = zoom.max || 3;
   const recording = s.recording || {};
   // status.json nests these under "motion": { enabled, detected, sensitivity }.
-  const motion = s.motion || {};
+  const motion = (s.behaviors && s.behaviors.motion) || s.motion || {};
 
   if (showTimeline) {
     const now = Date.now();
@@ -965,17 +965,24 @@ function App() {
       </div>
       <div class="tl-strip" role="img" aria-label=${t('timeline')}>
         ${sorted.map((c) => {
-          const pct = Math.max(
-            0,
-            Math.min(100, (((c.modified || start) - start) / windowMs) * 100),
-          );
+          const at = c.start || c.modified || start;
+          const pct = Math.max(0, Math.min(100, ((at - start) / windowMs) * 100));
           return html`<button
-            class="tl-mark"
+            class=${'tl-mark' + (c.recording ? ' active' : '')}
             style=${`left:${pct}%`}
-            title=${c.name}
+            title=${c.name + (c.duration ? ' · ' + Math.round(c.duration / 1000) + 's' : '')}
             onClick=${() => setClipPreview(c.name)}
           ></button>`;
         })}
+        ${Array.from(
+          { length: 24 },
+          (_, h) =>
+            html`<span class="tl-tick" style=${`left:${(h / 24) * 100}%`}
+              >${new Date(start + h * 3600 * 1000).toLocaleTimeString([], {
+                hour: 'numeric',
+              })}</span
+            >`,
+        )}
       </div>
       <div class="tl-hours"><span>${t('last24')}</span></div>
       <section class="files">
@@ -988,8 +995,13 @@ function App() {
                     >${c.name}</span
                   >
                   <span class="size">${bytes(c.size)}</span>
-                  ${c.modified &&
-                  html`<span class="size">${new Date(c.modified).toLocaleString()}</span>`}
+                  ${c.start &&
+                  html`<span class="size">${new Date(c.start).toLocaleString()}</span>`}
+                  ${c.duration
+                    ? html`<span class="size"
+                        >${t('duration')} ${Math.round(c.duration / 1000)}s</span
+                      >`
+                    : ''}
                   <a
                     class="ctl"
                     href=${'/clips/' + encodeURIComponent(c.name)}
@@ -1340,6 +1352,32 @@ function App() {
                 onInput=${(v) => act(setSetting, 'motion_sensitivity', v, poll)}
               />
               <span class="val">${motion.sensitivity != null ? motion.sensitivity : t('off')}</span>
+            <//>
+            <${Row} label=${t('motionPreview')}>
+              <${Tile}
+                id="bMotionPreview"
+                on=${!!motion.preview}
+                label=${t('motionPreview')}
+                onChange=${(v) => act(setSetting, 'motion_preview', v ? 'on' : 'off', poll)}
+                icon="M3 12h4l2-6 4 12 2-6h6"
+              />
+              <span class="val">${motion.sensor != null ? motion.sensor : 0}</span>
+            <//>
+            <${Row} label=${t('zones')}>
+              <div class="zone-grid">
+                ${Array.from({ length: 12 }, (_, i) => {
+                  const on = (motion.zones || '111111111111')[i] !== '0';
+                  return html`<button
+                    class=${'zone-cell' + (on ? ' on' : '')}
+                    onClick=${() => {
+                      const mask = (motion.zones || '111111111111').split('');
+                      mask[i] = mask[i] === '1' ? '0' : '1';
+                      act(setSetting, 'motion_zones', mask.join(''), poll);
+                    }}
+                    aria-label=${t('zones') + ' ' + (i + 1)}
+                  ></button>`;
+                })}
+              </div>
             <//>
             <${Row} label=${t('preRecord')}>
               <${Slider}

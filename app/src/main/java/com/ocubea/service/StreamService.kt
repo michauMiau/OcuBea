@@ -118,9 +118,12 @@ class StreamService : LifecycleService() {
 
         motionTone = MotionTonePlayer(OcuBeaConfig(applicationContext))
         motionDetector = MotionDetector(config.motionSensitivity)
+        motionDetector.setZones(config.motionZones)
         cameraManager = CameraManager(applicationContext, config).also {
             it.lifecycleOwner = this
             it.onCameraError = { msg -> reportError(msg) }
+            it.motionPreviewEnabled = config.motionPreview
+            it.motionCellsProvider = { motionDetector.lastChangedCells }
             // Motion detection needs frames even with zero MJPEG viewers, or
             // the feature silently never runs. The service owns the detector,
             // so it answers the question rather than the camera reaching in.
