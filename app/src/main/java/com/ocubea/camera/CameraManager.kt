@@ -1199,6 +1199,7 @@ class CameraManager(
             val rotation = requestedRotationDegrees()
             if (jpegNeeded && YuvJpegEncoder.supports(
                     imageProxy, rotation, effect, nightVisionEnabled, overlay.enabled,
+                    motionPreviewEnabled,
                 )
             ) {
                 if (pendingEncodes >= MAX_PENDING_ENCODES) {

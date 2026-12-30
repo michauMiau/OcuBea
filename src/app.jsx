@@ -971,7 +971,13 @@ function App() {
             class=${'tl-mark' + (c.recording ? ' active' : '')}
             style=${`left:${pct}%`}
             title=${c.name + (c.duration ? ' · ' + Math.round(c.duration / 1000) + 's' : '')}
-            onClick=${() => setClipPreview(c.name)}
+            onClick=${() => {
+              setClipPreview(c.name);
+              setTimeout(
+                () => document.querySelector('.preview')?.scrollIntoView({ behavior: 'smooth' }),
+                60,
+              );
+            }}
           ></button>`;
         })}
         ${Array.from(
@@ -991,7 +997,19 @@ function App() {
           : clips.map(
               (c) =>
                 html` <div class="row file">
-                  <span class="name" title=${c.name} onClick=${() => setClipPreview(c.name)}
+                  <span
+                    class="name"
+                    title=${c.name}
+                    onClick=${() => {
+                      setClipPreview(c.name);
+                      setTimeout(
+                        () =>
+                          document
+                            .querySelector('.preview')
+                            ?.scrollIntoView({ behavior: 'smooth' }),
+                        60,
+                      );
+                    }}
                     >${c.name}</span
                   >
                   <span class="size">${bytes(c.size)}</span>
@@ -1589,7 +1607,19 @@ function App() {
               : clips.map(
                   (c) =>
                     html` <div class="row file">
-                      <span class="name" title=${c.name} onClick=${() => setClipPreview(c.name)}
+                      <span
+                        class="name"
+                        title=${c.name}
+                        onClick=${() => {
+                          setClipPreview(c.name);
+                          setTimeout(
+                            () =>
+                              document
+                                .querySelector('.preview')
+                                ?.scrollIntoView({ behavior: 'smooth' }),
+                            60,
+                          );
+                        }}
                         >${c.name}</span
                       >
                       <span class="size">${bytes(c.size)}</span>

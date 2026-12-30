@@ -18,8 +18,8 @@ object YuvJpegEncoder {
         override fun initialValue(): ByteArray = ByteArray(0)
     }
 
-    fun supports(image: ImageProxy, rotation: Int, effect: String, nightVision: Boolean, overlay: Boolean): Boolean =
-        rotation == 0 && effect == "none" && !nightVision && !overlay &&
+    fun supports(image: ImageProxy, rotation: Int, effect: String, nightVision: Boolean, overlay: Boolean, motionPreview: Boolean): Boolean =
+        rotation == 0 && effect == "none" && !nightVision && !overlay && !motionPreview &&
             image.format == ImageFormat.YUV_420_888 && image.planes.size >= 3
 
     fun compress(image: ImageProxy, quality: Int): ByteArray? {
