@@ -2830,3 +2830,28 @@ section.files .row a.ctl svg {
   font-size: 11px;
   color: var(--dim);
 }
+
+.shell {
+  grid-template-columns: 1fr;
+}
+
+.topbar header {
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.topbar header .top-tabs {
+  margin-left: auto;
+  padding: 0;
+}
+
+.topbar .lang {
+  margin-left: 0;
+}
+
+@media (max-width: 900px) {
+  .topbar header .top-tabs {
+    margin-left: 0;
+  }
+}

@@ -1124,34 +1124,14 @@ function App() {
 
   return html`
     <div class="shell">
-      <aside class="side" aria-label="Camera navigation">
-        <div class="side-head">
-          <${Icon} path=${mdiCamera} class="brand-icon" />
-          <h1>OcuBea</h1>
-          <span class="dot" aria-hidden="true"></span>
-        </div>
-        <div class="side-camera">
-          <${Icon} path=${mdiCamera} />
-          <div>
-            <strong>Camera 1</strong>
-            <span>${running ? t('live') : t('stopped')}</span>
-          </div>
-        </div>
-        <dl class="side-status">
-          <dt>${t('fps')}</dt>
-          <dd>${s.fps || 0}</dd>
-          <dt>${t('resolution')}</dt>
-          <dd>${s.resolution || t('off')}</dd>
-          <dt>${t('uptime')}</dt>
-          <dd>${uptime(s.uptime_s || 0)}</dd>
-        </dl>
-      </aside>
       <div class="work">
         <div class="topbar">
           <header>
             <div class="camera-title">
               <span class="camera-name">Camera 1</span>
-              <span class="camera-sub">${sensorsDev.model || 'Sony F3311'}</span>
+              <span class="camera-sub"
+                >${sensorsDev.model || 'Sony F3311'} · ${s.resolution || t('off')}</span
+              >
             </div>
             <span class=${'pill ' + (running && online ? 'on' : 'off')}>
               <${Icon} path=${!online ? mdiCameraOff : running ? mdiCheck : mdiStop} />
@@ -1161,7 +1141,7 @@ function App() {
                   ? t('live') + ' · ' + (s.fps || 0) + ' ' + t('fps')
                   : t('stopped')}
             </span>
-
+            <${TopTabs} activeTab=${activeTab} goTab=${goTab} t=${t} />
             <button
               class="lang"
               title=${t('language')}
@@ -1175,7 +1155,6 @@ function App() {
               <${Icon} path=${mdiTranslate} /><span>${lang.toUpperCase()}</span>
             </button>
           </header>
-          <${TopTabs} activeTab=${activeTab} goTab=${goTab} t=${t} />
         </div>
 
         <main>
