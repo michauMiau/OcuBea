@@ -2771,3 +2771,62 @@ section.files .row a.ctl svg {
   height: 16px;
   flex: none;
 }
+
+.top-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 0 10px;
+}
+
+.top-tabs .tab {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-1);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  color: var(--dim);
+}
+
+.top-tabs .tab svg {
+  width: 18px;
+  height: 18px;
+}
+
+.top-tabs .tab.active {
+  color: var(--acc);
+  background: var(--surface-2);
+  border-color: var(--acc);
+}
+
+.side-camera {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface-1);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+}
+
+.side-camera svg {
+  width: 20px;
+  height: 20px;
+  color: var(--acc);
+}
+
+.side-camera strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.side-camera span {
+  display: block;
+  font-size: 11px;
+  color: var(--dim);
+}

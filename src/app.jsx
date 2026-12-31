@@ -101,6 +101,30 @@ const Icon = ({ path, class: cls = '' }) => html`
   </svg>
 `;
 
+const TopTabs = ({ activeTab, goTab, t }) => html`
+  <nav class="top-tabs" aria-label="Sections">
+    ${[
+      ['live', mdiVideo, 'live'],
+      ['controls', mdiCog, 'controls'],
+      ['timeline', mdiHistory, 'timeline'],
+      ['clips', mdiFolder, 'clips'],
+      ['device', mdiCellphone, 'device'],
+      ['api', mdiApi, 'api'],
+      ['prof', mdiChartLine, 'performance'],
+    ].map(
+      ([id, path, key]) =>
+        html` <button
+          class=${'tab' + (activeTab === id ? ' active' : '')}
+          onClick=${() => goTab(id)}
+          title=${t(key)}
+          aria-label=${t(key)}
+        >
+          <${Icon} path=${path} /><span class="sr">${t(key)}</span>
+        </button>`,
+    )}
+  </nav>
+`;
+
 // ── option lists ────────────────────────────────────────────────────────────
 // Values are the strings the phone accepts on /settings/<name>?set=…, not
 // labels. Every one of these was measured against a live Sony F3311: the
@@ -834,6 +858,25 @@ function App() {
   const [prof, setProf] = useState({ fps: 0, heap: 0 });
   const [metrics, setMetrics] = useState(null);
   const [showControls, setShowControls] = useState(false);
+  const [activeTab, setActiveTab] = useState('live');
+  const goTab = (id) => {
+    setActiveTab(id);
+    if (id === 'timeline') {
+      setShowTimeline(true);
+      return;
+    }
+    setShowTimeline(false);
+    if (id === 'controls') {
+      setShowControls(true);
+      setTimeout(
+        () => document.querySelector('.controls-panel')?.scrollIntoView({ behavior: 'smooth' }),
+        60,
+      );
+      return;
+    }
+    setShowControls(false);
+    setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60);
+  };
   usePerformanceProfiler(setProf);
   // Pipeline span timings for the profiler graph, slowest first.
   const spans =
@@ -970,8 +1013,11 @@ function App() {
         ? clipMeta.bytes
         : clips.reduce((n, c) => n + (c.size || 0), 0);
     return html` <div class="timeline-page">
+      <div class="topbar timeline-topbar">
+        <${TopTabs} activeTab=${activeTab} goTab=${goTab} t=${t} />
+      </div>
       <div class="tl-head">
-        <button class="ctl" onClick=${() => setShowTimeline(false)}>${t('back')}</button>
+        <button class="ctl" onClick=${() => goTab('live')}>${t('back')}</button>
         <h1>${t('timeline')}</h1>
       </div>
       <div class="tl-stats">
@@ -1084,25 +1130,13 @@ function App() {
           <h1>OcuBea</h1>
           <span class="dot" aria-hidden="true"></span>
         </div>
-        <nav class="side-nav" aria-label="Sections">
-          <a href="#live" class="active" aria-current="page">
-            <${Icon} path=${mdiVideo} /><span>${t('live')}</span>
-          </a>
-          <button
-            class="side-nav-btn"
-            aria-expanded=${showControls}
-            onClick=${() => setShowControls((v) => !v)}
-          >
-            <${Icon} path=${mdiCog} /><span>${t('controls')}</span>
-          </button>
-          <button class="side-nav-btn" onClick=${() => setShowTimeline(true)}>
-            <${Icon} path=${mdiHistory} /><span>${t('timeline')}</span>
-          </button>
-          <a href="#clips"><${Icon} path=${mdiFolder} /><span>${t('clips')}</span></a>
-          <a href="#device"><${Icon} path=${mdiCellphone} /><span>${t('device')}</span></a>
-          <a href="#api"><${Icon} path=${mdiApi} /><span>${t('api')}</span></a>
-          <a href="#prof"><${Icon} path=${mdiChartLine} /><span>${t('performance')}</span></a>
-        </nav>
+        <div class="side-camera">
+          <${Icon} path=${mdiCamera} />
+          <div>
+            <strong>Camera 1</strong>
+            <span>${running ? t('live') : t('stopped')}</span>
+          </div>
+        </div>
         <dl class="side-status">
           <dt>${t('fps')}</dt>
           <dd>${s.fps || 0}</dd>
@@ -1127,13 +1161,7 @@ function App() {
                   ? t('live') + ' · ' + (s.fps || 0) + ' ' + t('fps')
                   : t('stopped')}
             </span>
-            <button
-              class="ctl-toggle"
-              aria-expanded=${showControls}
-              onClick=${() => setShowControls((v) => !v)}
-            >
-              <${Icon} path=${mdiCog} /><span>${t('controls')}</span>
-            </button>
+
             <button
               class="lang"
               title=${t('language')}
@@ -1147,6 +1175,7 @@ function App() {
               <${Icon} path=${mdiTranslate} /><span>${lang.toUpperCase()}</span>
             </button>
           </header>
+          <${TopTabs} activeTab=${activeTab} goTab=${goTab} t=${t} />
         </div>
 
         <main>
