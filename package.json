@@ -12,7 +12,8 @@
   "dependencies": {
     "hls.js": "^1.5.17",
     "htm": "^3.1.1",
-    "preact": "^10.24.0"
+    "preact": "^10.24.0",
+    "@mdi/js": "^7.4.47"
   },
   "devDependencies": {
     "esbuild": "^0.24.0",

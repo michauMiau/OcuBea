@@ -2333,3 +2333,441 @@ select.ctl,
   background: var(--acc);
   border-color: var(--txt);
 }
+
+/* UniFi Protect dashboard: flat panels, Inter, one lime accent. */
+:root {
+  --bg: #0b0f14;
+  --surface-0: #0b0f14;
+  --surface-1: #111820;
+  --surface-2: #182129;
+  --surface-3: #202b35;
+  --panel: #111820;
+  --line: #2a3540;
+  --line-soft: #1d2730;
+  --txt: #e6edf3;
+  --dim: #9aa7b2;
+  --acc: #a3e635;
+  --acc-hot: #bef264;
+  --ok: #65a30d;
+  --ok-hi: #a3e635;
+  --on-ok: #0b0f14;
+  --warn: #f87171;
+  --info: #a3e635;
+  --info-soft: #bef264;
+}
+
+body {
+  background: var(--bg);
+  color: var(--txt);
+  font:
+    14px/1.5 Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+.shell {
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+
+.side {
+  background: var(--surface-0);
+  padding: 20px 16px;
+}
+
+.side-head {
+  gap: 10px;
+}
+
+.brand-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--acc);
+}
+
+.side-head h1 {
+  color: var(--txt);
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+.side-nav a,
+.side-nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.side-nav svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.side-nav a.active,
+.side-nav button.active,
+.side-nav-btn[aria-expanded='true'] {
+  background: var(--surface-2);
+  color: var(--acc);
+}
+
+.work {
+  padding: 0 24px 24px;
+}
+
+.topbar {
+  background: var(--surface-0);
+}
+
+.topbar header {
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.camera-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.camera-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--txt);
+}
+
+.camera-sub {
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.pill {
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  gap: 6px;
+}
+
+.pill svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ctl-toggle,
+.lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ctl-toggle svg,
+.lang svg {
+  width: 16px;
+  height: 16px;
+}
+
+section {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+section h2 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--txt);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.stage {
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+
+.stream {
+  border-radius: 12px;
+}
+
+.stream .off {
+  background: var(--surface-0);
+}
+
+.stream .off .off-mark {
+  width: 44px;
+  height: 44px;
+  opacity: 0.6;
+  color: var(--dim);
+}
+
+.controls-panel {
+  display: block;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.group-label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  background: var(--surface-0);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+}
+
+.row > span:first-child {
+  min-width: 140px;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.row .ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.row .ctl svg {
+  width: 16px;
+  height: 16px;
+}
+
+button {
+  background: var(--surface-2);
+  color: var(--txt);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 36px;
+}
+
+button.primary {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on-ok);
+}
+
+button.danger {
+  color: var(--warn);
+  border-color: var(--err-line);
+}
+
+button.on {
+  background: rgba(163, 230, 53, 0.12);
+  border-color: var(--acc);
+  color: var(--acc);
+}
+
+.tiles {
+  grid-template-columns: repeat(3, minmax(96px, max-content));
+  gap: 8px;
+}
+
+.tiles.cols-2 {
+  grid-template-columns: repeat(2, minmax(96px, max-content));
+}
+
+.tiles.cols-1 {
+  grid-template-columns: minmax(96px, max-content);
+}
+
+.tilebtn {
+  min-width: 96px;
+  min-height: 64px;
+  padding: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.tilebtn svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+  stroke: none;
+}
+
+.tilebtn .cap {
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.tilebtn.on {
+  background: rgba(163, 230, 53, 0.12);
+  border-color: var(--acc);
+}
+
+.tilebtn.on .cap {
+  color: var(--acc);
+}
+
+.streamctl .ico {
+  width: 36px;
+  height: 36px;
+  background: rgba(11, 15, 20, 0.9);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.streamctl .ico svg,
+.audio-row .tgl svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  stroke: none;
+}
+
+input[type='range'] {
+  accent-color: var(--acc);
+}
+
+select,
+input[type='text'],
+input[type='number'],
+input[type='password'] {
+  background: var(--surface-0);
+  color: var(--txt);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.zone-grid {
+  grid-template-columns: repeat(4, 32px);
+  gap: 6px;
+}
+
+.zone-cell {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+}
+
+.zone-cell.on {
+  background: var(--acc);
+  border-color: var(--acc);
+}
+
+.tl-mark {
+  background: var(--acc);
+  border: 1px solid var(--txt);
+}
+
+section.files {
+  max-height: 360px;
+}
+
+.preview video {
+  border-radius: 8px;
+}
+
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  .side {
+    display: none;
+  }
+
+  .work {
+    padding: 0 12px 16px;
+  }
+
+  .topbar header {
+    flex-wrap: wrap;
+    padding: 8px 0;
+  }
+
+  .camera-title {
+    flex: 1 1 140px;
+  }
+
+  section {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 460px) {
+  .camera-sub {
+    display: none;
+  }
+
+  .pill {
+    font-size: 10px;
+  }
+
+  .row > span:first-child {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+}
+
+body {
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.row .ctl {
+  flex: 0 1 auto;
+}
+
+.row .ctl .tilebtn {
+  flex: 0 0 auto;
+}
+
+.side-status {
+  margin-top: 24px;
+  padding: 12px;
+  background: var(--surface-1);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+}
+
+.controls-panel button,
+section.files .row button,
+section.files .row a.ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.controls-panel button svg,
+section.files .row button svg,
+section.files .row a.ctl svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}

@@ -7,6 +7,46 @@ import { createElement, render } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
 import Hls from 'hls.js';
+import {
+  mdiVideo,
+  mdiCamera,
+  mdiCog,
+  mdiCellphone,
+  mdiApi,
+  mdiChartLine,
+  mdiFolder,
+  mdiHistory,
+  mdiDownload,
+  mdiDelete,
+  mdiPlay,
+  mdiStop,
+  mdiRefresh,
+  mdiImage,
+  mdiFocusAuto,
+  mdiMagnifyPlus,
+  mdiShield,
+  mdiRecordCircle,
+  mdiTranslate,
+  mdiClose,
+  mdiCheck,
+  mdiAlert,
+  mdiEye,
+  mdiCameraIris,
+  mdiCameraSwitch,
+  mdiTimer,
+  mdiTune,
+  mdiFlash,
+  mdiLightbulb,
+  mdiVolumeHigh,
+  mdiVolumeOff,
+  mdiWeatherNight,
+  mdiPulse,
+  mdiFullscreen,
+  mdiOpenInNew,
+  mdiMusicNote,
+  mdiMusicNoteOff,
+  mdiCameraOff,
+} from '@mdi/js/mdi.js';
 
 import {
   bytes,
@@ -54,6 +94,12 @@ const log = (msg) => {
 // bound template resolves tags through it. Binding null gives
 // "TypeError: r.apply is not a function" on the first render and nothing mounts.
 const html = htm.bind(/** @type {any} */ (createElement));
+
+const Icon = ({ path, class: cls = '' }) => html`
+  <svg class=${cls} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d=${path} />
+  </svg>
+`;
 
 // ── option lists ────────────────────────────────────────────────────────────
 // Values are the strings the phone accepts on /settings/<name>?set=…, not
@@ -282,17 +328,7 @@ const Tile = ({ id, on, onChange, label, icon, momentary }) => html`
     title=${label}
     ...${momentary ? '' : html`aria-pressed=${on}`}
   >
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.8"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <path d=${icon} />
-    </svg>
+    <${Icon} path=${icon} />
     <span class="cap" aria-hidden="true">${label}</span>
   </button>
 `;
@@ -412,12 +448,10 @@ function LiveAudio({ codec, enabled, running }) {
       disabled=${!have}
       onClick=${() => setOn(!on)}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true" class=${playing ? 'spk-on' : 'spk-off'}>
-        <path d="M4 9v6h4l5 4V5L8 9H4z" />
-        <path
-          d=${playing ? 'M17 8a5 5 0 010 8M19.5 5.5a8.5 8.5 0 010 13' : 'M17 9l5 6M22 9l-5 6'}
-        />
-      </svg>
+      <${Icon}
+        path=${playing ? mdiVolumeHigh : mdiVolumeOff}
+        class=${playing ? 'spk-on' : 'spk-off'}
+      />
     </button>
     <span class="dim" id="audioState">
       ${err ? err : have ? (playing ? t('audioOn') : t('audioMuted')) : t('audioOff')}
@@ -489,9 +523,7 @@ function StreamControls({ boxRef, codec, enabled, running }) {
 
   return html` <div class="streamctl">
     <button id="bFull" class="ico" onClick=${fs} title=${t('fullscreen')}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
-      </svg>
+      <${Icon} path=${mdiFullscreen} />
       <span class="sr">${t('fullscreen')}</span>
     </button>
     <button
@@ -501,7 +533,7 @@ function StreamControls({ boxRef, codec, enabled, running }) {
       onClick=${() => ext('/video', 'video')}
       title=${t('openVideo')}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM10 9l6 3-6 3z" /></svg>
+      <${Icon} path=${mdiOpenInNew} />
       <span class="sr">${t('openVideo')}</span>
     </button>
     <button
@@ -511,9 +543,7 @@ function StreamControls({ boxRef, codec, enabled, running }) {
       onClick=${() => ext('/audio.' + codec, 'audio')}
       title=${t('openAudio')}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M9 18V5l12-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM21 16a3 3 0 11-6 0 3 3 0 016 0z" />
-      </svg>
+      <${Icon} path=${mdiMusicNote} />
       <span class="sr">${t('openAudio')}</span>
     </button>
     ${
@@ -740,19 +770,7 @@ function Stream({ mode, running, lowLatency, audioCodec, audioEnabled, rtspUrl }
       />
       ${!running &&
       html`<div class="off">
-        <svg
-          class="off-mark"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3 8.5h3l1.5-2h9L18 8.5h3v10H3z" />
-          <circle cx="12" cy="13.5" r="3.5" />
-        </svg>
+        <${Icon} path=${mdiCameraOff} class="off-mark" />
         <div class="off-title">${t('streamOffline')}</div>
         <div class="off-detail">${t('stopped')}</div>
       </div>`}
@@ -1025,14 +1043,15 @@ function App() {
                     href=${'/clips/' + encodeURIComponent(c.name)}
                     download
                     title=${t('download')}
-                    >↓</a
+                    ><${Icon} path=${mdiDownload} /><span class="sr">${t('download')}</span></a
+                  >
                   >
                   <button
                     class="ctl"
                     onClick=${() => act(clipOnFile, 'delete', c.name, loadLists)}
                     title=${t('deleteClip')}
                   >
-                    ✕
+                    <${Icon} path=${mdiDelete} /><span class="sr">${t('deleteClip')}</span>
                   </button>
                 </div>`,
             )}
@@ -1061,25 +1080,28 @@ function App() {
     <div class="shell">
       <aside class="side" aria-label="Camera navigation">
         <div class="side-head">
+          <${Icon} path=${mdiCamera} class="brand-icon" />
           <h1>OcuBea</h1>
           <span class="dot" aria-hidden="true"></span>
         </div>
         <nav class="side-nav" aria-label="Sections">
-          <a href="#live" class="active" aria-current="page">${t('live')}</a>
+          <a href="#live" class="active" aria-current="page">
+            <${Icon} path=${mdiVideo} /><span>${t('live')}</span>
+          </a>
           <button
             class="side-nav-btn"
             aria-expanded=${showControls}
             onClick=${() => setShowControls((v) => !v)}
           >
-            ${t('controls')}
+            <${Icon} path=${mdiCog} /><span>${t('controls')}</span>
           </button>
           <button class="side-nav-btn" onClick=${() => setShowTimeline(true)}>
-            ${t('timeline')}
+            <${Icon} path=${mdiHistory} /><span>${t('timeline')}</span>
           </button>
-          <a href="#clips">${t('clips')}</a>
-          <a href="#device">${t('device')}</a>
-          <a href="#api">${t('api')}</a>
-          <a href="#prof">${t('performance')}</a>
+          <a href="#clips"><${Icon} path=${mdiFolder} /><span>${t('clips')}</span></a>
+          <a href="#device"><${Icon} path=${mdiCellphone} /><span>${t('device')}</span></a>
+          <a href="#api"><${Icon} path=${mdiApi} /><span>${t('api')}</span></a>
+          <a href="#prof"><${Icon} path=${mdiChartLine} /><span>${t('performance')}</span></a>
         </nav>
         <dl class="side-status">
           <dt>${t('fps')}</dt>
@@ -1093,19 +1115,24 @@ function App() {
       <div class="work">
         <div class="topbar">
           <header>
+            <div class="camera-title">
+              <span class="camera-name">Camera 1</span>
+              <span class="camera-sub">${sensorsDev.model || 'Sony F3311'}</span>
+            </div>
             <span class=${'pill ' + (running && online ? 'on' : 'off')}>
+              <${Icon} path=${!online ? mdiCameraOff : running ? mdiCheck : mdiStop} />
               ${!online
                 ? t('phoneOffline')
                 : running
-                  ? '● ' + t('live') + ' · ' + (s.fps || 0) + ' ' + t('fps')
-                  : '○ ' + t('stopped')}
+                  ? t('live') + ' · ' + (s.fps || 0) + ' ' + t('fps')
+                  : t('stopped')}
             </span>
             <button
               class="ctl-toggle"
               aria-expanded=${showControls}
               onClick=${() => setShowControls((v) => !v)}
             >
-              ${t('controls')}
+              <${Icon} path=${mdiCog} /><span>${t('controls')}</span>
             </button>
             <button
               class="lang"
@@ -1117,7 +1144,7 @@ function App() {
                 location.reload();
               }}
             >
-              ${lang.toUpperCase()}
+              <${Icon} path=${mdiTranslate} /><span>${lang.toUpperCase()}</span>
             </button>
           </header>
         </div>
@@ -1143,65 +1170,75 @@ function App() {
           ${flash && html`<div class="flash">${flash}</div>`}
           ${showControls &&
           html`<section class="controls-panel">
-            <div class="row">
-              <button
-                id="bStream"
-                class="big danger primary-weight"
-                disabled=${!running}
-                onClick=${() => act(setSetting, 'force_stop', '1')}
-              >
-                ${t('stop')}
-              </button>
-              <button
-                id="bStart"
-                class="big primary primary-weight"
-                onClick=${() => act(setSetting, 'force_start', '1')}
-              >
-                ${t('start')}
-              </button>
-              <button
-                class="big secondary"
-                id="bMode"
-                onClick=${() => {
-                  const modes = ['mjpeg', 'hls', 'rtsp'];
-                  const next = modes[(modes.indexOf(mode) + 1) % modes.length];
-                  setModeBoth(next);
-                }}
-              >
-                ${t('mode')}:
-                ${t(mode === 'mjpeg' ? 'modeMjpeg' : mode === 'hls' ? 'modeHls' : 'modeRtsp')}
-              </button>
-              <button
-                id="bLL"
-                class=${'big secondary' + (lowLatency ? ' on' : '')}
-                onClick=${() => {
-                  const v = !lowLatency;
-                  setLowLatency(v);
-                  localStorage.setItem('ocubea_ll', v ? '1' : '0');
-                  // The client flag is half the job. The player cannot start a
-                  // segment before the muxer closes it, so the profile on the phone
-                  // is what sets the floor: LOW_LATENCY cuts segments to 120ms and
-                  // sync to 1, DEFAULT is 250ms/3. Measured on the phone, DEFAULT
-                  // put 4.14s of media on the playlist -- with `lowLatencyMode`
-                  // alone the button changed nothing an end viewer could see.
-                  act(setHlsProfile, v ? 'low' : 'default', poll);
-                }}
-              >
-                ${t('lowLatency')}: ${lowLatency ? t('on') : t('off')}
-              </button>
-              <${HlsQuality} />
-              <button
-                id="bShot"
-                class="big secondary"
-                onClick=${() => {
-                  const a = document.createElement('a');
-                  a.href = '/shot.jpg?t=' + Date.now();
-                  a.download = 'ocubea-' + Date.now() + '.jpg';
-                  a.click();
-                }}
-              >
-                ${t('snapshot')}
-              </button>
+            <h2>${t('controls')}</h2>
+            <div class="control-group">
+              <span class="group-label">${t('live')}</span>
+              <div class="row">
+                <button
+                  id="bStream"
+                  class="big danger primary-weight"
+                  disabled=${!running}
+                  onClick=${() => act(setSetting, 'force_stop', '1')}
+                >
+                  <${Icon} path=${mdiStop} /><span>${t('stop')}</span>
+                </button>
+                <button
+                  id="bStart"
+                  class="big primary primary-weight"
+                  onClick=${() => act(setSetting, 'force_start', '1')}
+                >
+                  <${Icon} path=${mdiPlay} /><span>${t('start')}</span>
+                </button>
+                <button
+                  class="big secondary"
+                  id="bMode"
+                  onClick=${() => {
+                    const modes = ['mjpeg', 'hls', 'rtsp'];
+                    const next = modes[(modes.indexOf(mode) + 1) % modes.length];
+                    setModeBoth(next);
+                  }}
+                >
+                  <${Icon} path=${mdiVideo} /><span
+                    >${t('mode')}:
+                    ${t(
+                      mode === 'mjpeg' ? 'modeMjpeg' : mode === 'hls' ? 'modeHls' : 'modeRtsp',
+                    )}</span
+                  >
+                </button>
+                <button
+                  id="bLL"
+                  class=${'big secondary' + (lowLatency ? ' on' : '')}
+                  onClick=${() => {
+                    const v = !lowLatency;
+                    setLowLatency(v);
+                    localStorage.setItem('ocubea_ll', v ? '1' : '0');
+                    // The client flag is half the job. The player cannot start a
+                    // segment before the muxer closes it, so the profile on the phone
+                    // is what sets the floor: LOW_LATENCY cuts segments to 120ms and
+                    // sync to 1, DEFAULT is 250ms/3. Measured on the phone, DEFAULT
+                    // put 4.14s of media on the playlist -- with `lowLatencyMode`
+                    // alone the button changed nothing an end viewer could see.
+                    act(setHlsProfile, v ? 'low' : 'default', poll);
+                  }}
+                >
+                  <${Icon} path=${mdiFlash} /><span
+                    >${t('lowLatency')}: ${lowLatency ? t('on') : t('off')}</span
+                  >
+                </button>
+                <${HlsQuality} />
+                <button
+                  id="bShot"
+                  class="big secondary"
+                  onClick=${() => {
+                    const a = document.createElement('a');
+                    a.href = '/shot.jpg?t=' + Date.now();
+                    a.download = 'ocubea-' + Date.now() + '.jpg';
+                    a.click();
+                  }}
+                >
+                  <${Icon} path=${mdiImage} /><span>${t('snapshot')}</span>
+                </button>
+              </div>
             </div>
           </section>`}
 
@@ -1273,7 +1310,7 @@ function App() {
                 on=${!!s.torch}
                 label=${t('torch')}
                 onChange=${(v) => act(setSetting, 'torch', v ? 'on' : 'off', poll)}
-                icon="M9 2h6v3l3 4v4H6V9l3-4V2zM8 13h8v2H8zM10 15h4v7h-4z"
+                icon=${mdiLightbulb}
               />
               <${Tile}
                 id="bFocus"
@@ -1281,14 +1318,14 @@ function App() {
                 label=${t('autofocus')}
                 onChange=${() => act(focus, 0.5, 0.5)}
                 momentary=${true}
-                icon="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M12 10v4M10 12h4"
+                icon=${mdiFocusAuto}
               />
               <${Tile}
                 id="bFocusLock"
                 on=${!!s.focus_locked}
                 label=${t('focusLock')}
                 onChange=${(v) => act(setSetting, 'focus_lock', v ? 'on' : 'off', poll)}
-                icon="M7 11h10v10H7zM9 11V7a3 3 0 0 1 6 0v4"
+                icon=${mdiCameraIris}
               />
               ${
                 /* ffc is the one endpoint that genuinely implements "toggle": it
@@ -1302,7 +1339,7 @@ function App() {
                 on=${!!s.front_camera}
                 label=${t('flip')}
                 onChange=${() => act(setSetting, 'ffc', 'toggle', poll)}
-                icon="M4 8V5a1 1 0 011-1h3M20 8V5a1 1 0 00-1-1h-3M4 16v3a1 1 0 001 1h3M20 16v3a1 1 0 01-1 1h-3M4 12h16"
+                icon=${mdiCameraSwitch}
               />
             </div>
             <div class="col-ctl">
@@ -1349,14 +1386,14 @@ function App() {
                 on=${!!s.night_vision}
                 label=${t('nightVision')}
                 onChange=${(v) => act(setSetting, 'night_vision', v ? 'on' : 'off', poll)}
-                icon="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5zM17 5.5h.01M19 8.5h.01"
+                icon=${mdiWeatherNight}
               />
               <${Tile}
                 id="bMotion"
                 on=${!!motion.enabled}
                 label=${t('motion')}
                 onChange=${(v) => act(setSetting, 'motion_detection', v ? 'on' : 'off', poll)}
-                icon="M3 12h4l2-6 4 12 2-6h6"
+                icon=${mdiPulse}
               />
             </div>
             <${Row} label=${t('sensitivity')}>
@@ -1377,7 +1414,7 @@ function App() {
                 on=${!!motion.preview}
                 label=${t('motionPreview')}
                 onChange=${(v) => act(setSetting, 'motion_preview', v ? 'on' : 'off', poll)}
-                icon="M3 12h4l2-6 4 12 2-6h6"
+                icon=${mdiEye}
               />
               <span class="val">${motion.sensor != null ? motion.sensor : 0}</span>
             <//>
@@ -1437,7 +1474,7 @@ function App() {
                 on=${!!audio.enabled}
                 label=${t('audioEnabled')}
                 onChange=${(v) => act(setSetting, 'audio_enabled', v ? 'on' : 'off', poll)}
-                icon="M4 9v6h4l5 4V5L8 9H4zM17 8.5a5 5 0 010 7M19.5 6a8.5 8.5 0 010 12"
+                icon=${mdiVolumeHigh}
               />
             </div>
             ${AudioCodecs(audio.available).map(
@@ -1577,13 +1614,13 @@ function App() {
                 class="ctl primary"
                 onClick=${() => act(recordNow, 30, loadLists)}
               >
-                ${t('recordNow')}
+                <${Icon} path=${mdiRecordCircle} /><span>${t('recordNow')}</span>
               </button>
               <button id="bRecStop" class="ctl" onClick=${() => act(stopClipRecording, loadLists)}>
-                ${t('stopClip')}
+                <${Icon} path=${mdiStop} /><span>${t('stopClip')}</span>
               </button>
               <button id="bRefreshClips" class="ctl" onClick=${() => act(loadLists)}>
-                ${t('refresh')}
+                <${Icon} path=${mdiRefresh} /><span>${t('refresh')}</span>
               </button>
               <button
                 id="bPruneClips"
@@ -1591,7 +1628,7 @@ function App() {
                 disabled=${clips.length === 0}
                 onClick=${() => act(pruneClips, loadLists)}
               >
-                ${t('applyLimits')}
+                <${Icon} path=${mdiTune} /><span>${t('applyLimits')}</span>
               </button>
               <button
                 id="bClearClips"
@@ -1599,7 +1636,7 @@ function App() {
                 disabled=${clips.length === 0}
                 onClick=${() => act(clearClips, loadLists)}
               >
-                ${t('deleteAll')}
+                <${Icon} path=${mdiDelete} /><span>${t('deleteAll')}</span>
               </button>
             </div>
             ${clips.length === 0
@@ -1628,7 +1665,8 @@ function App() {
                         href=${'/clips/' + encodeURIComponent(c.name)}
                         download
                         title=${t('download')}
-                        >↓</a
+                        ><${Icon} path=${mdiDownload} /><span class="sr">${t('download')}</span></a
+                      >
                       >
                       <button
                         id="clipDelete"
@@ -1636,7 +1674,7 @@ function App() {
                         onClick=${() => act(clipOnFile, 'delete', c.name, loadLists)}
                         title=${t('deleteClip')}
                       >
-                        ✕
+                        <${Icon} path=${mdiDelete} /><span class="sr">${t('deleteClip')}</span>
                       </button>
                     </div>`,
                 )}
