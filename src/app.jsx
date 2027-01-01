@@ -101,26 +101,26 @@ const Icon = ({ path, class: cls = '' }) => html`
   </svg>
 `;
 
-const TopTabs = ({ activeTab, goTab, t }) => html`
+const TopTabs = ({ page, t }) => html`
   <nav class="top-tabs" aria-label="Sections">
     ${[
-      ['live', mdiVideo, 'live'],
-      ['controls', mdiCog, 'controls'],
-      ['timeline', mdiHistory, 'timeline'],
-      ['clips', mdiFolder, 'clips'],
-      ['device', mdiCellphone, 'device'],
-      ['api', mdiApi, 'api'],
-      ['prof', mdiChartLine, 'performance'],
+      ['live', mdiVideo, 'live', '/'],
+      ['controls', mdiCog, 'controls', '/controls.html'],
+      ['timeline', mdiHistory, 'timeline', '/timeline.html'],
+      ['clips', mdiFolder, 'clips', '/clips.html'],
+      ['device', mdiCellphone, 'device', '/device.html'],
+      ['api', mdiApi, 'api', '/api.html'],
+      ['prof', mdiChartLine, 'performance', '/performance.html'],
     ].map(
-      ([id, path, key]) =>
-        html` <button
-          class=${'tab' + (activeTab === id ? ' active' : '')}
-          onClick=${() => goTab(id)}
+      ([id, path, key, href]) =>
+        html` <a
+          class=${'tab' + (page === id ? ' active' : '')}
+          href=${href}
           title=${t(key)}
           aria-label=${t(key)}
         >
           <${Icon} path=${path} /><span class="sr">${t(key)}</span>
-        </button>`,
+        </a>`,
     )}
   </nav>
 `;
@@ -847,7 +847,8 @@ function App() {
   const [lowLatency, setLowLatency] = useState(() => localStorage.getItem('ocubea_ll') === '1');
   const [clips, setClips] = useState([]);
   const [clipMeta, setClipMeta] = useState(null);
-  const [showTimeline, setShowTimeline] = useState(false);
+  const page = document.body.dataset.page || 'live';
+  const [showTimeline] = useState(page === 'timeline');
   // Clip telemetry is polled on its own, separately from the file lists: it
   // changes while a clip is being written and there is no reason to re-read the
   // whole list for that. `dropped` in particular is the only way to see frames
@@ -857,26 +858,7 @@ function App() {
   const [clipPreview, setClipPreview] = useState(null);
   const [prof, setProf] = useState({ fps: 0, heap: 0 });
   const [metrics, setMetrics] = useState(null);
-  const [showControls, setShowControls] = useState(false);
-  const [activeTab, setActiveTab] = useState('live');
-  const goTab = (id) => {
-    setActiveTab(id);
-    if (id === 'timeline') {
-      setShowTimeline(true);
-      return;
-    }
-    setShowTimeline(false);
-    if (id === 'controls') {
-      setShowControls(true);
-      setTimeout(
-        () => document.querySelector('.controls-panel')?.scrollIntoView({ behavior: 'smooth' }),
-        60,
-      );
-      return;
-    }
-    setShowControls(false);
-    setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60);
-  };
+  const [showControls] = useState(page === 'controls');
   usePerformanceProfiler(setProf);
   // Pipeline span timings for the profiler graph, slowest first.
   const spans =
@@ -1014,10 +996,10 @@ function App() {
         : clips.reduce((n, c) => n + (c.size || 0), 0);
     return html` <div class="timeline-page">
       <div class="topbar timeline-topbar">
-        <${TopTabs} activeTab=${activeTab} goTab=${goTab} t=${t} />
+        <${TopTabs} page=${page} t=${t} />
       </div>
       <div class="tl-head">
-        <button class="ctl" onClick=${() => goTab('live')}>${t('back')}</button>
+        <a class="ctl" href="/">${t('back')}</a>
         <h1>${t('timeline')}</h1>
       </div>
       <div class="tl-stats">
@@ -1141,7 +1123,17 @@ function App() {
                   ? t('live') + ' · ' + (s.fps || 0) + ' ' + t('fps')
                   : t('stopped')}
             </span>
-            <${TopTabs} activeTab=${activeTab} goTab=${goTab} t=${t} />
+            <button
+              class="stream-toggle"
+              onClick=${() => act(setSetting, running ? 'force_stop' : 'force_start', '1')}
+              title=${running ? t('stop') : t('start')}
+              aria-label=${running ? t('stop') : t('start')}
+            >
+              <${Icon} path=${running ? mdiStop : mdiPlay} /><span class="sr"
+                >${running ? t('stop') : t('start')}</span
+              >
+            </button>
+            <${TopTabs} page=${page} t=${t} />
             <button
               class="lang"
               title=${t('language')}

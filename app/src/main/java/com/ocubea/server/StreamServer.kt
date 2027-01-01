@@ -316,6 +316,12 @@ class StreamServer(
         return when {
         // ── Web UI ──
         uri == "/" || uri == "/index.html" || uri == "/mobile" || uri == "/login" -> serveWebpage()
+        uri == "/controls.html" -> serveAsset("controls.html", "text/html; charset=utf-8")
+        uri == "/timeline.html" -> serveAsset("timeline.html", "text/html; charset=utf-8")
+        uri == "/clips.html" -> serveAsset("clips.html", "text/html; charset=utf-8")
+        uri == "/device.html" -> serveAsset("device.html", "text/html; charset=utf-8")
+        uri == "/api.html" -> serveAsset("api.html", "text/html; charset=utf-8")
+        uri == "/performance.html" -> serveAsset("performance.html", "text/html; charset=utf-8")
         // Browsers ask for this unprompted on every page load. Without a route
         // it is a 404 in the console on each open, and the tab keeps the
         // generic globe. /favicon.ico serves a PNG: the icon format is decided

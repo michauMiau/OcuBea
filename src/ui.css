@@ -2855,3 +2855,46 @@ section.files .row a.ctl svg {
     margin-left: 0;
   }
 }
+
+.stream-toggle {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-1);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  color: var(--dim);
+}
+
+.stream-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.stream-toggle:hover {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+body[data-page='live'] main > section:not(#optics):not(#security):not(#audio):not(.ret),
+body[data-page='live'] main > details,
+body[data-page='controls'] main > section:not(.controls-panel),
+body[data-page='controls'] main > details,
+body[data-page='clips'] main > section:not(#clips):not(.preview),
+body[data-page='clips'] main > details,
+body[data-page='device'] main > section:not(#device),
+body[data-page='device'] main > details,
+body[data-page='api'] main > section:not(#api),
+body[data-page='api'] main > details,
+body[data-page='performance'] main > section,
+body[data-page='performance'] main > details:not(#prof) {
+  display: none;
+}
+
+body:not([data-page='live']) main > .stage,
+body:not([data-page='live']) main > .flash {
+  display: none;
+}
